@@ -88,6 +88,8 @@ Use only these `part` values:
 
 Use lowercase hyphenated slugs, six-digit hex colors, at most 12 short lowercase tags, and `null` when there is no genuinely distinct secondary color. Keep working records as `status: "generate"` or `status: "hold"`; change a record to `accepted` only after final QA. The import script ignores every non-accepted record.
 
+When the source shows the item being worn, add short tags for visible fit observations, including possible fit issues. Use the user's language and prefix each observation with `fit:` (English) or `посадка:` (Russian). Examples include `посадка: складки у щиколоток`, `посадка: натяжение в плечах` and `посадка: рукав закрывает кисть`. Describe what the photo shows. Treat pose, layering and hidden areas as limits on what you can infer. Include a reported issue such as pinching only if the user confirms it. Skip on-body fit tags when only an isolated garment or a generated preview is available. Use original worn photos as evidence for these tags and keep them out of the cutout prompt.
+
 ### 3. Prepare focused references
 
 For each generated item, crop the strongest view with about 12% padding and preserve enough context to distinguish the target from underlayers. Add at most one complementary crop when it shows important construction unavailable in the primary view. Inspect labeled crop contact sheets before generation.

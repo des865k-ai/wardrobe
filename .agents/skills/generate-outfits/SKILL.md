@@ -42,6 +42,8 @@ Read `data/library.json`. Resolve `/api/import/library/FILENAME` assets to `data
 
 Create checkerboard contact sheets of at most 12 garment cutouts and inspect them. Use both metadata and visual evidence; do not style from filenames or colors alone.
 
+Use `fit:` and `посадка:` tags as observations about how a garment sat in a source photo or feedback from the wearer. When the user asks to avoid a fit issue, exclude garments with matching tags. If an observation affects an outfit you suggest, explain how, taking the shoes and layers into account. Treat missing fit tags as unknown fit.
+
 If the wardrobe cannot support the requested number of genuinely distinct outfits, tell the user the maximum useful count and ask whether to continue with that number.
 
 ## 2. Curate the combinations
