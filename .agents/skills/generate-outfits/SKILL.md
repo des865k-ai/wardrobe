@@ -1,11 +1,11 @@
 ---
 name: generate-outfits
-description: Curate complete outfits from the local Wardrobe database and generate identity-preserving square modeled photos for every selected look end to end. Use when a user asks Codex for outfit ideas, combinations, looks, styling suggestions, a lookbook, or modeled outfit images based on clothes already imported into this Wardrobe.
+description: Curate outfits from the local Wardrobe database and optionally generate modeled photos. Use for outfit ideas, styling suggestions, lookbooks, and modeled outfit images based on clothes already imported into Wardrobe.
 ---
 
 # Generate Outfits
 
-Create a complete local outfit collection from `data/library.json`: select strong combinations, generate a square modeled image for each, verify every result, and save the finished manifest and images under `data/`.
+Select combinations from `data/library.json`. By default, return the selected garments and a brief reason for each combination. Generate and save modeled photos only when the user asks for images.
 
 ## Begin with the count
 
@@ -13,16 +13,16 @@ Ask `How many outfits would you like me to generate?` unless the user already pr
 
 Also obtain the intended season, occasions, dress codes, or styling direction when the user named them. Otherwise create a balanced everyday mix without blocking on more questions.
 
-Do the workflow end to end after receiving the count. Do not stop after returning suggestions, a manifest, or prompts.
+For text suggestions, complete steps 1 and 2, then return the combinations in chat. Skip the image generation steps and leave existing saved collections intact.
 
 ## Requirements
 
-- Read and follow the built-in `imagegen` skill before generating images.
-- Require `data/library.json` and enough tops and bottoms for the requested count. Run `node scripts/read-model-profile.mjs` from the repository root to load the named photos in `data/model-references/`, the single-photo fallback and optional `data/measurements.json`. Resolve any error before generation. If no photo is available, ask for a portrait or full-length reference.
+- Require `data/library.json` and enough tops and bottoms for the requested count.
+- For modeled photos, read the built-in `imagegen` skill and run `node scripts/read-model-profile.mjs` from the repository root. Resolve profile errors before generation. If no photo is available, ask for a portrait or full-length reference.
 - Keep every source garment and identity image local and unchanged.
 - Never add `data/`, the identity reference, garment images, or generated photos to Git.
 - Use only wardrobe items that exist in the current database and whose local assets resolve successfully.
-- Generate exactly the requested number of unique outfits and exactly one accepted modeled photo for each.
+- Select unique outfits. When photos are requested, deliver one accepted modeled photo per outfit.
 
 ## Parallel work
 
@@ -98,7 +98,7 @@ Rotate restrained warm, natural settings across the collection while keeping one
 
 ## 4. Generate every outfit
 
-Create one square 1:1 modeled PNG per outfit with Imagegen. Save working outputs outside `data/` until they pass review. Attach every profile view and every selected garment in the order used by the prompt.
+Create one horizontal 16:9 modeled PNG per outfit with Imagegen. Save working outputs outside `data/` until they pass review. Attach every profile view and every selected garment in the order used by the prompt.
 
 Generate in bounded batches when the collection is large. Track every outfit as `planned`, `generated`, `accepted`, or `failed`; resume only missing or failed IDs.
 

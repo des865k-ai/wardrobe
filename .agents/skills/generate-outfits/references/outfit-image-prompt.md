@@ -4,7 +4,7 @@ Insert the profile prompt from `node scripts/read-model-profile.mjs`. Replace ea
 
 ```text
 Use case: identity-preserve
-Asset type: square outfit gallery photograph
+Asset type: horizontal outfit gallery photograph
 
 [PROFILE PROMPT]
 Image N: exact top garment reference.
@@ -13,7 +13,7 @@ Image N: exact bottom garment reference.
 [Image N: exact shoe reference.]
 [Image N: exact accessory reference.]
 
-Primary request: Create a professional square editorial fashion photograph of this person wearing all of the exact referenced garments, and only those garments.
+Primary request: Create a professional horizontal editorial fashion photograph of this person wearing all of the exact referenced garments, and only those garments.
 
 Outfit: [OUTFIT NAME]
 Scene/backdrop: [RESTRAINED REAL-WORLD SETTING].
@@ -22,7 +22,7 @@ Subject: Preserve the same person's recognizable face, hair, age, build, skin te
 
 Style/medium: Photorealistic natural editorial fashion campaign with authentic skin and fabric texture and no synthetic AI polish.
 
-Composition/framing: Square 1:1 image. Show the complete person and outfit from head through shoes. Keep the person centered and occupying most of the frame with modest breathing room. Use a relaxed, mostly front-facing pose with arms away from the torso so every item remains readable.
+Composition/framing: Horizontal 16:9 image. Show the complete person and outfit from head through shoes. Keep the person centered with enough space around their silhouette. Use a relaxed, mostly front-facing pose with arms away from the torso so every item remains readable.
 
 Lighting/mood: Warm professional natural light, realistic shadows, and restrained editorial color grading.
 

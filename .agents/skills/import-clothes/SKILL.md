@@ -5,7 +5,9 @@ description: Extract unique garments from outfit or model photos, reconstruct cl
 
 # Import Clothes
 
-Turn photos of worn clothing into source-faithful transparent catalog PNGs and modeled editorial photos, then add the approved results to the local Wardrobe database.
+Turn photos of worn clothing into source-faithful transparent catalog PNGs, then add the approved results to the local Wardrobe database.
+
+Import garment cards by default. Generate photos on the person only when the user requests modeled previews. Otherwise skip step 7, omit `modeledFile` and run the importer without `--modeled`.
 
 ## Inputs
 
@@ -133,14 +135,14 @@ Inspect checkerboard contact sheets of at most 12 items and compare sensitive re
 
 Read the profile JSON from the command above. Inspect all `references[].file` images and confirm they show the same person. Keep profile paths, measurements and filled prompts out of Git, saved manifests and user-facing reports.
 
-For every accepted cutout, attach all person photos in the returned order to Imagegen, then the exact garment PNG. Substitute the complete profile `prompt` below, including any measurement guidance. Set N to the number of person photos plus one. Save a horizontal 3:2 PNG as `$WORK/modeled/SLUG.png` and set `modeledFile` to `SLUG.png` in the manifest.
+For every accepted cutout, attach all person photos in the returned order to Imagegen, then the exact garment PNG. Substitute the complete profile `prompt` below, including any measurement guidance. Set N to the number of person photos plus one. Save a horizontal 16:9 PNG as `$WORK/modeled/SLUG.png` and set `modeledFile` to `SLUG.png` in the manifest.
 
 Use this generation brief:
 
 ```text
 [PROFILE PROMPT]
 Image [N]: exact garment to wear.
-Create a professional horizontal 3:2 editorial fashion photograph of this person wearing that exact clothing item.
+Create a professional horizontal 16:9 editorial fashion photograph of this person wearing that exact clothing item.
 
 Preserve the person's recognizable face, hair, age, build, skin texture, and body proportions. Preserve the featured garment precisely: color, material, fit, construction, pattern, graphics, logos, text, proportions, closure, and distinctive details. Do not redesign, simplify, replace, or reinterpret it.
 

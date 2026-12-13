@@ -72,14 +72,14 @@ The profile folder and measurements follow `WARDROBE_DATA_DIR`. Refresh the brow
 
 ## Import with Codex
 
-This repo includes two Codex skills: one imports clothes and generates modeled item photos; the other styles complete outfits and generates a modeled lookbook.
+The bundled Codex skills import clothes from photos and select complete outfits from your catalog. Ask for modeled photos when you want visualizations.
 
 ```text
 $import-clothes Import the clothes from ~/Pictures/outfits, create modeled photos, and add them to this wardrobe.
 $generate-outfits Create modeled outfit ideas from my wardrobe.
 ```
 
-Open the cloned repo in Codex and run either prompt. The import skill loads your profile, reviews every cutout and modeled photo, then writes to `data/library.json` and `data/imported/`. The outfit skill asks how many looks to create, then curates, generates, verifies, and saves the complete collection under `data/`.
+Open the cloned repo in Codex and run either prompt. The import skill reviews the cutouts and writes to `data/library.json` and `data/imported/`. The outfit skill uses the catalog's categories, colors, tags and garment images to suggest combinations. If you ask for modeled images, the skills use your profile and the garment images to generate previews in 16:9.
 
 ### For agents
 
