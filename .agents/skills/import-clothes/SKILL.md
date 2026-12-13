@@ -20,7 +20,7 @@ Default to direct database import when the user asks to add clothes to Wardrobe.
 ## Rules
 
 - Read and follow the built-in `imagegen` skill before generating or editing an image.
-- Preserve every source image unchanged.
+- Preserve every source image unchanged. When importing into Wardrobe, archive the input photos under `data/sources/<batch>/` before making working copies. Use a descriptive batch folder, preserve filenames, and leave the user's originals in place. Reuse identical copies. If a filename already exists with different content, use a unique batch folder. Keep these photos out of Git.
 - Produce one clothing item per PNG, except an established matching pair such as shoes.
 - Remove the wearer, skin, hair, mannequin, hanger, props, other layers, and scene.
 - Preserve only source-supported color, material, silhouette, construction, pattern, and legible marks.
@@ -71,7 +71,7 @@ Write `$WORK/manifest.json` using this final shape:
       "secondaryColor": "#f2efe6",
       "tags": ["knit", "fair isle", "zip"],
       "status": "accepted",
-      "sourceRefs": ["IMG_1284.jpg", "IMG_1289.jpg"],
+      "sourceRefs": ["data/sources/winter-tops/IMG_1284.jpg", "data/sources/winter-tops/IMG_1289.jpg"],
       "unknowns": []
     }
   ]
@@ -87,6 +87,8 @@ Use only these `part` values:
 - `shoes` — shoes
 
 Use lowercase hyphenated slugs, six-digit hex colors, at most 12 short lowercase tags, and `null` when there is no genuinely distinct secondary color. Keep working records as `status: "generate"` or `status: "hold"`; change a record to `accepted` only after final QA. The import script ignores every non-accepted record.
+
+Set `sourceRefs` to the repository-relative paths of the archived originals that show that item, using forward slashes. Multiple items may share one source photo. Use archived originals when reviewing a card or reassessing fit.
 
 When the source shows the item being worn, add short tags for visible fit observations, including possible fit issues. Use the user's language and prefix each observation with `fit:` (English) or `посадка:` (Russian). Examples include `посадка: складки у щиколоток`, `посадка: натяжение в плечах` and `посадка: рукав закрывает кисть`. Describe what the photo shows. Treat pose, layering and hidden areas as limits on what you can infer. Include a reported issue such as pinching only if the user confirms it. Skip on-body fit tags when only an isolated garment or a generated preview is available. Use original worn photos as evidence for these tags and keep them out of the cutout prompt.
 

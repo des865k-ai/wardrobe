@@ -54,6 +54,10 @@ function normalizeItem(item) {
   const tags = Array.isArray(item.tags)
     ? item.tags.filter((tag) => typeof tag === "string").map((tag) => tag.trim().toLowerCase()).filter(Boolean).slice(0, 12)
     : [];
+  const sourceRefs = Array.isArray(item.sourceRefs)
+    ? [...new Set(item.sourceRefs.filter((ref) => typeof ref === "string" && /^data\/sources\/(?:[^/\\:]+\/)*[^/\\:]+$/u.test(ref)
+      && !ref.split("/").some((segment) => segment === "." || segment === "..")))]
+    : [];
   return {
     slug,
     file: item.file || `${slug}.png`,
@@ -63,6 +67,7 @@ function normalizeItem(item) {
     color: item.color.toLowerCase(),
     secondaryColor: item.secondaryColor?.toLowerCase() || null,
     tags,
+    sourceRefs,
   };
 }
 
@@ -155,6 +160,7 @@ for (const item of prepared) {
     thumbnail: assetUrl,
     modeledImage: modeledUrl || existing?.modeledImage || null,
     importJobId: item.uuid,
+    ...(item.sourceRefs.length ? { sourceRefs: item.sourceRefs } : {}),
   };
   if (existingIndex === -1) nextRecords.push(record);
   else nextRecords[existingIndex] = { ...nextRecords[existingIndex], ...record };

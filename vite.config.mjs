@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
     server: {
       host,
       fs: {
-        deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/model-references/**", "measurements.json", "model-reference.png"],
+        deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/model-references/**", "measurements.json", "model-reference.png", "**/data/sources/**"],
       },
       allowedHosts: ["terminal.local"],
       warmup: {
