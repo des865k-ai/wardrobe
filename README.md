@@ -29,6 +29,19 @@ npm run dev
 
 Open [localhost:5173](http://localhost:5173).
 
+## Home network access
+
+Set `WARDROBE_HOST` in `.env` to the computer's LAN IP address. Build and serve the app with:
+
+```bash
+npm run build
+npm run preview
+```
+
+From a device on the same network, open `http://<LAN-IP>:4173`. If your firewall blocks the connection, allow inbound TCP port 4173 from your home subnet. The app shares one wardrobe with everyone who can reach it, so keep the port off the public internet.
+
+Keep the `data/` folder in the project directory. Codex can populate the catalog there while the browser's API importer is disabled.
+
 ## Import with Codex
 
 This repo includes two Codex skills: one imports clothes and generates modeled item photos; the other styles complete outfits and generates a modeled lookbook.
@@ -65,6 +78,7 @@ If you are setting up Wardrobe for a user, ask how they want to import their clo
 | `OPENAI_IMAGE_QUALITY` | `high` |
 | `WARDROBE_MODEL_REFERENCE` | `data/model-reference.png` |
 | `WARDROBE_DATA_DIR` | `data` |
+| `WARDROBE_HOST` | `127.0.0.1` |
 
 ## License
 

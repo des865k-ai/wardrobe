@@ -5,20 +5,22 @@ import { responsiveImageApi } from "./scripts/responsive-image-api.mjs";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const host = env.WARDROBE_HOST || "127.0.0.1";
   return {
     optimizeDeps: {
       include: ["react", "react-dom/client"],
     },
     server: {
-      host: "0.0.0.0",
+      host,
       allowedHosts: ["terminal.local"],
       warmup: {
         clientFiles: ["./src/main.jsx"],
       },
     },
     preview: {
-      host: "0.0.0.0",
+      host,
       port: 4173,
+      strictPort: true,
       allowedHosts: ["localhost"],
     },
     plugins: [react(), responsiveImageApi(), wardrobeImportApi({ env })],
