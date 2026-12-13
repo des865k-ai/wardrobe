@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { loadModelProfile } from "./model-profile.mjs";
 
 const API_ROOT = "/api/import/jobs";
 const ASSET_ROOT = "/api/import/assets";
@@ -341,7 +342,7 @@ async function openAIAnalyze({ key, baseUrl, model, image, mime }) {
 }
 
 export function wardrobeImportApi(options = {}) {
-  let root;
+  let profilePaths;
   let jobsDir;
   let importedFile;
   let libraryAssetDir;
@@ -351,19 +352,21 @@ export function wardrobeImportApi(options = {}) {
 
   async function setupStatus() {
     const hasApiKey = Boolean(setting("OPENAI_API_KEY").trim());
-    const referenceSetting = setting("WARDROBE_MODEL_REFERENCE", "data/model-reference.png");
-    const referencePath = path.resolve(root, referenceSetting);
-    let hasModelReference = false;
+    let referenceCount = 0;
+    let profileError = null;
     try {
-      hasModelReference = (await stat(referencePath)).isFile();
+      const profile = await loadModelProfile(profilePaths);
+      referenceCount = profile.references.length;
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+      profileError = error.message;
     }
     return {
-      ready: hasApiKey && hasModelReference,
+      ready: hasApiKey && referenceCount > 0,
       hasApiKey,
-      hasModelReference,
-      modelReference: referenceSetting,
+      hasModelReference: referenceCount > 0,
+      modelReference: setting("WARDROBE_MODEL_REFERENCE", "data/model-reference.png"),
+      referenceCount,
+      profileError,
     };
   }
 
@@ -436,10 +439,10 @@ export function wardrobeImportApi(options = {}) {
         const output = path.join(dir, `${stageName}-${stage.attempts}.png`);
         const key = setting("OPENAI_API_KEY");
         if (!key) throw new Error("OPENAI_API_KEY is not configured");
-        const sourceFile = stageName === "garment" && current.internal.cropFile ? current.internal.cropFile : current.internal.originalFile;
-        const original = { data: await readFile(path.join(dir, sourceFile)), mime: "image/png", name: sourceFile };
         let bytes;
         if (stageName === "garment") {
+          const sourceFile = current.internal.cropFile || current.internal.originalFile;
+          const original = { data: await readFile(path.join(dir, sourceFile)), name: sourceFile };
           chromaKeyUsed = chooseChromaKey(current.metadata.color);
           const basePrompt = options.garmentPrompt || buildGarmentPrompt(current.metadata, chromaKeyUsed);
           bytes = await openAIEdit({ key, baseUrl: apiBaseUrl(), model: setting("OPENAI_GARMENT_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")), quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1024x1024", images: [original], prompt: current.stages.garment.prompt ? `${basePrompt}\nUser regeneration direction: ${current.stages.garment.prompt}` : basePrompt });
@@ -453,17 +456,23 @@ export function wardrobeImportApi(options = {}) {
             : `garment-${current.stages.garment.attempts}.png`;
           const garmentFile = path.join(dir, garmentName);
           const garment = { data: await readFile(garmentFile), mime: "image/png", name: "garment.png" };
-          const modelPath = path.resolve(root, setting("WARDROBE_MODEL_REFERENCE", "data/model-reference.png"));
-          let modelData;
-          try {
-            modelData = await readFile(modelPath);
-          } catch (error) {
-            if (error.code === "ENOENT") throw new Error(`Model reference not found at ${modelPath}. Set WARDROBE_MODEL_REFERENCE or add data/model-reference.png.`);
-            throw error;
+          const profile = await loadModelProfile(profilePaths);
+          if (!profile.references.length) throw new Error("Add a photo in model-references/ or set WARDROBE_MODEL_REFERENCE.");
+          const images = [];
+          for (const { file, role } of profile.references) {
+            images.push({ data: await readFile(file), name: `${role}.png` });
           }
-          const model = { data: modelData, mime: "image/png", name: "model.png" };
-          const basePrompt = options.modeledPrompt || "Create a professional horizontal 3:2 editorial fashion photograph of the person in Image 1 wearing the exact garment from Image 2. Preserve the person's recognizable identity, face, hair, age and proportions. Preserve every garment color, material, fit, construction, graphic, logo and distinctive detail. Keep the complete featured item clearly visible and unobstructed, use understated neutral supporting clothes, realistic anatomy, natural light, authentic fabric, a tasteful real-world setting, and leave environmental space around the model. No text, watermark, product mockup, or synthetic appearance.";
-          bytes = await openAIEdit({ key, baseUrl: apiBaseUrl(), model: setting("OPENAI_MODELED_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")), quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1536x1024", images: [model, garment], prompt: current.stages.modeled.prompt ? `${basePrompt}\nUser regeneration direction: ${current.stages.modeled.prompt}` : basePrompt });
+          images.push(garment);
+          const prompt = [
+            profile.prompt,
+            `Image ${images.length}: exact garment to wear.`,
+            options.modeledPrompt || "Create a professional horizontal 3:2 editorial fashion photograph of this person wearing the referenced garment. Preserve every garment color, material, fit, construction, graphic, logo and distinctive detail. Keep the complete featured item clearly visible and unobstructed, use understated neutral supporting clothes, realistic anatomy, natural light, authentic fabric, a tasteful real-world setting, and leave environmental space around the model. No text, watermark, product mockup, or synthetic appearance.",
+          ];
+          if (stage.prompt) prompt.push(`User regeneration direction: ${stage.prompt}`);
+          bytes = await openAIEdit({
+            key, baseUrl: apiBaseUrl(), model: setting("OPENAI_MODELED_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")),
+            quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1536x1024", images, prompt: prompt.join("\n"),
+          });
         }
         await writeFile(output, bytes);
         const fresh = await loadJob(current.id);
@@ -530,10 +539,10 @@ export function wardrobeImportApi(options = {}) {
         const setup = await setupStatus();
         if (!setup.ready) {
           const missing = [
-            !setup.hasApiKey && "OPENAI_API_KEY in .env",
-            !setup.hasModelReference && `a PNG photo of yourself at ${setup.modelReference}`,
-          ].filter(Boolean).join(" and ");
-          return json(res, 503, { error: `Setup required: add ${missing}, then restart the app.` });
+            !setup.hasApiKey && "Set OPENAI_API_KEY in .env and restart the app.",
+            setup.profileError || (!setup.hasModelReference && "Add a photo in model-references/ or set WARDROBE_MODEL_REFERENCE."),
+          ].filter(Boolean).join(" ");
+          return json(res, 503, { error: missing });
         }
         const input = await body(req);
         const image = decodeImage(input);
@@ -665,8 +674,12 @@ export function wardrobeImportApi(options = {}) {
     name: "wardrobe-import-job-api",
     apply: "serve",
     async configResolved(config) {
-      root = config.root;
+      const root = config.root;
       const dataDir = path.resolve(root, setting("WARDROBE_DATA_DIR", "data"));
+      profilePaths = {
+        dataDir,
+        legacyFile: path.resolve(root, setting("WARDROBE_MODEL_REFERENCE", "data/model-reference.png")),
+      };
       jobsDir = path.join(dataDir, "jobs");
       importedFile = path.join(dataDir, "library.json");
       libraryAssetDir = path.join(dataDir, "imported");

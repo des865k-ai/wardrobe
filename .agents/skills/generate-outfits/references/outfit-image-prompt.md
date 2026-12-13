@@ -1,18 +1,19 @@
 # Outfit image prompt
 
-Use this template with the identity reference first, then the exact wardrobe cutouts in the listed order. Delete optional clauses that do not apply.
+Insert the profile prompt from `node scripts/read-model-profile.mjs`. Replace each N with the next image number starting at the profile reference count plus one. Omit unused lines and keep numbering consecutive.
 
 ```text
 Use case: identity-preserve
 Asset type: square outfit gallery photograph
 
-Image 1: identity reference for the exact person to preserve.
-Image 2: exact top garment reference.
-Image 3: exact bottom garment reference.
-[Image 4: exact outer-layer reference. Preserve its real construction and closure exactly; never invent a zipper, buttons, placket, or opening.]
-[Image 5: exact shoe or accessory reference.]
+[PROFILE PROMPT]
+Image N: exact top garment reference.
+Image N: exact bottom garment reference.
+[Image N: exact outer-layer reference. Preserve its real construction and closure exactly; never invent a zipper, buttons, placket, or opening.]
+[Image N: exact shoe reference.]
+[Image N: exact accessory reference.]
 
-Primary request: Create a professional square editorial fashion photograph of the person from Image 1 wearing all of the exact referenced garments, and only those garments.
+Primary request: Create a professional square editorial fashion photograph of this person wearing all of the exact referenced garments, and only those garments.
 
 Outfit: [OUTFIT NAME]
 Scene/backdrop: [RESTRAINED REAL-WORLD SETTING].

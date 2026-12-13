@@ -25,7 +25,7 @@ cp .env.example .env
 npm run dev
 ```
 
-⚠️ The importer stays disabled until you add `OPENAI_API_KEY` to `.env` and place a PNG reference photo of yourself at `data/model-reference.png`.
+The browser importer requires `OPENAI_API_KEY` in `.env` and at least one personal reference photo. The bundled Codex skills can use the same profile independently.
 
 Open [localhost:5173](http://localhost:5173).
 
@@ -42,6 +42,34 @@ From a device on the same network, open `http://<LAN-IP>:4173`. If your firewall
 
 Keep the `data/` folder in the project directory. Codex can populate the catalog there while the browser's API importer is disabled.
 
+## Personal profile
+
+Put photos of the same person in `data/model-references/`. Use one file per view, in PNG, JPG, JPEG or WebP format. Any subset works. The order below determines how the photos are attached.
+
+| File example | Purpose |
+| --- | --- |
+| `face.jpg` | Clear portrait for face and hair |
+| `front.jpg` | Full-length front view for silhouette and relative lengths |
+| `side.jpg` | Full-length side view for posture and depth |
+| `back.jpg` | Full-length back view for shoulders and hips |
+
+If there are no named views, Wardrobe uses `WARDROBE_MODEL_REFERENCE` (default `data/model-reference.png`). Other filenames in the folder are ignored.
+
+Optionally save this template as `data/measurements.json`. Enter positive numbers in centimetres. Omit unknown measurements or leave them as `null`. Chest, waist and hips are circumferences. Measure the inseam from crotch to floor.
+
+```json
+{
+  "heightCm": null,
+  "chestCm": null,
+  "waistCm": null,
+  "hipsCm": null,
+  "shoulderWidthCm": null,
+  "inseamCm": null
+}
+```
+
+The profile folder and measurements follow `WARDROBE_DATA_DIR`. Refresh the browser after editing them. New modeled previews and outfits send the selected person photos and supplied measurements to the image model as visual guidance. Actual fit may differ. Garment detection and cutout generation use only the source clothing images. Keep your profile under the Git-ignored `data/` directory.
+
 ## Import with Codex
 
 This repo includes two Codex skills: one imports clothes and generates modeled item photos; the other styles complete outfits and generates a modeled lookbook.
@@ -51,14 +79,14 @@ $import-clothes Import the clothes from ~/Pictures/outfits, create modeled photo
 $generate-outfits Create modeled outfit ideas from my wardrobe.
 ```
 
-Open the cloned repo in Codex and run either prompt. The import skill asks for a local model-reference PNG when needed, reviews every cutout and modeled photo, then writes to `data/library.json` and `data/imported/`. The outfit skill asks how many looks to create, then curates, generates, verifies, and saves the complete collection under `data/`.
+Open the cloned repo in Codex and run either prompt. The import skill loads your profile, reviews every cutout and modeled photo, then writes to `data/library.json` and `data/imported/`. The outfit skill asks how many looks to create, then curates, generates, verifies, and saves the complete collection under `data/`.
 
 ### For agents
 
 If you are setting up Wardrobe for a user, ask how they want to import their clothes:
 
-- **Codex:** Ask for a folder or camera-roll location and a model-reference PNG, then extract, model, and import the individual pieces by following [the bundled import skill](.agents/skills/import-clothes/SKILL.md). Afterward, offer to create a requested number of modeled looks with [the outfit-generation skill](.agents/skills/generate-outfits/SKILL.md).
-- **Web UI:** Help the user configure their own `OPENAI_API_KEY` and `data/model-reference.png`, then let them import through the app.
+- **Codex:** Ask for a folder or camera-roll location and check the personal profile, then follow [the bundled import skill](.agents/skills/import-clothes/SKILL.md). Afterward, offer to create a requested number of modeled looks with [the outfit-generation skill](.agents/skills/generate-outfits/SKILL.md).
+- **Web UI:** Help the user configure their own `OPENAI_API_KEY` and personal profile, then let them import through the app.
 
 ## What it does
 

@@ -11,7 +11,7 @@ Turn photos of worn clothing into source-faithful transparent catalog PNGs and m
 
 Obtain the source-image folder unless the user already supplied it. Resolve relative paths from the repository root. Confirm this is the Wardrobe repository by checking for `package.json`, `scripts/import-job-api.mjs`, and `data/` in `.gitignore`.
 
-At the start, check for the identity reference at `data/model-reference.png` or the local path configured by `WARDROBE_MODEL_REFERENCE`. If neither exists, ask: `Please provide a clear PNG reference photo of yourself for the modeled wardrobe images. What is its local path?` Do not begin modeled generation until the user supplies it. Keep the image local and never add it to Git.
+For modeled photos, run `node scripts/read-model-profile.mjs` from the repository root. It resolves the named views in `data/model-references/`, the single-photo fallback and optional `data/measurements.json`. If no photo is available, ask for a clear portrait or full-length reference. Resolve profile errors before generating. Skip the profile entirely for cutout-only delivery.
 
 Default to direct database import when the user asks to add clothes to Wardrobe. If they only request cutouts, ask for a new output-folder name instead and skip the database step.
 
@@ -131,14 +131,16 @@ Inspect checkerboard contact sheets of at most 12 items and compare sensitive re
 
 ### 7. Generate modeled photos
 
-Use `data/model-reference.png` as the identity reference unless `WARDROBE_MODEL_REFERENCE` points to another local PNG. If neither exists, ask the user for a clear reference photo before continuing. Never add that photo to Git.
+Read the profile JSON from the command above. Inspect all `references[].file` images and confirm they show the same person. Keep profile paths, measurements and filled prompts out of Git, saved manifests and user-facing reports.
 
-For every accepted cutout, use Imagegen with the identity image first and exact garment PNG second. Save a horizontal 3:2 PNG as `$WORK/modeled/SLUG.png` and set `modeledFile` to `SLUG.png` in the manifest.
+For every accepted cutout, attach all person photos in the returned order to Imagegen, then the exact garment PNG. Substitute the complete profile `prompt` below, including any measurement guidance. Set N to the number of person photos plus one. Save a horizontal 3:2 PNG as `$WORK/modeled/SLUG.png` and set `modeledFile` to `SLUG.png` in the manifest.
 
 Use this generation brief:
 
 ```text
-Create a professional horizontal 3:2 editorial fashion photograph of the person in Image 1 wearing the exact clothing item from Image 2.
+[PROFILE PROMPT]
+Image [N]: exact garment to wear.
+Create a professional horizontal 3:2 editorial fashion photograph of this person wearing that exact clothing item.
 
 Preserve the person's recognizable face, hair, age, build, skin texture, and body proportions. Preserve the featured garment precisely: color, material, fit, construction, pattern, graphics, logos, text, proportions, closure, and distinctive details. Do not redesign, simplify, replace, or reinterpret it.
 
@@ -149,7 +151,7 @@ Place the person in a tasteful real-world setting with warm professional natural
 Avoid hidden garment details, invented closures, fake text or logos, extra statement pieces, crossed arms, bags or scarves covering the item, cropped item extremities, extra people, text overlays, watermarks, product-mockup styling, or synthetic AI polish.
 ```
 
-Vary understated settings across a batch while keeping the identity and art direction cohesive. Compare each photo against both references. Regenerate identity drift, garment redesign, blocked details, anatomy failures, or incorrect framing.
+Vary understated settings across a batch while keeping the identity and art direction cohesive. Compare each photo against all person views and the garment. Regenerate identity drift, altered proportions, garment redesign, blocked details, anatomy failures, or incorrect framing.
 
 ### 8. Import into Wardrobe
 
