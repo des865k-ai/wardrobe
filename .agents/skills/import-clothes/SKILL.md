@@ -22,6 +22,7 @@ Default to direct database import when the user asks to add clothes to Wardrobe.
 - Read and follow the built-in `imagegen` skill before generating or editing an image.
 - Use the local photo extraction workflow below for worn clothes.
 - Preserve every source image unchanged. When importing into Wardrobe, archive the input photos under `data/sources/<batch>/` before making working copies. Use a descriptive batch folder, preserve filenames, and leave the user's originals in place. Reuse identical copies. If a filename already exists with different content, use a unique batch folder. Keep these photos out of Git.
+- Set `unworn: true` per manifest item when clearly photographed off the body. For these cards infer worn volume on the active reference, keeping cut, ease and wear. Support shoe uppers, tongues and laces over invisible feet, with seated heels and no exposed insoles. Ignore storage folds. Preserve observed fit when worn or uncertain. Keep the source layer untouched.
 - Produce one clothing item per PNG, except an established matching pair such as shoes.
 - Remove the wearer, skin, hair, mannequin, hanger, props, other layers, and scene.
 - Preserve only source-supported color, material, silhouette, construction, pattern, and legible marks.

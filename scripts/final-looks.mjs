@@ -5,6 +5,14 @@ import sharp from "sharp";
 
 export const stylingPrompt = `Style the outfit for its occasion, proportions and fabrics. Respect explicit instructions and keep the source styling for a strict fit check. Otherwise choose zero, one or two small reversible changes only when they improve the overall look. For a casual woven shirt, consider rolling both long sleeves neatly to just below the elbows or opening one real collar button. For tailored trousers, consider a full tuck to show the waistband. With relaxed jeans, consider a small front tuck or leave the hem out. Only tuck a sufficiently long, flexible top. Never invent closures, roll short sleeves or tuck outerwear. Show realistic folded fabric, cuff thickness and natural fullness at the waist. Keep the original cut, body shape, fabric and all unrelated wrinkles. Never use styling to hide a visible or reported fit problem.`;
 
+export function fitDirection(item) {
+  if (!item.unworn) return "Preserve the photographed fit, pulling, bunching and uneven hems.";
+  const shape = item.part === "shoes"
+    ? "Fill both shoes with the reference feet from heel to toe. Seat heels fully, expand collapsed uppers over the instep, support tongues against the ankles, tension laces naturally and plant soles on the floor. No empty openings, visible insoles or flattened toe boxes."
+    : "Drape around the reference body in its pose, with realistic depth, gravity, seam tension and ease. Preserve the original cut, length and intended looseness.";
+  return "Unworn source. Infer worn volume from the reference proportions. Ignore storage folds and empty cavities. " + shape + " Never resize or tailor the item. Preserve wear and reported fit problems.";
+}
+
 const root = "/api/import/finals";
 const validId = /^[a-f0-9-]{36}$/i;
 const fail = message => { throw Object.assign(new Error(message), { status: 400 }); };
@@ -31,6 +39,7 @@ export async function saveLook(dataDir, layers, png, mode) {
     id, createdAt: new Date().toISOString(), mode,
     garmentIds: layers.map(item => item.id),
     names: layers.map(item => item.name),
+    fitInstructions: layers.map(item => ({ id: item.id, unworn: !!item.unworn, direction: fitDirection(item) })),
     sources: layers.map(item => path.basename(item.photoFit.image)),
   };
   await mkdir(dir, { recursive: true });
@@ -67,15 +76,15 @@ export async function finalInputs(profile, dataDir, layers, image) {
   const prompt = [
     profile.prompt,
     `Image ${images.length} is a layout guide for the final outfit, including placement, layering, and original hem lengths before styling. Show the fully dressed reference person in this pose. Use the front reference for identity and keep the natural proportions.`,
-    "Use the following original garment photos as the authority for material, color, details and actual fit. Missing pixels are occlusions. Complete just the missing areas.",
+    "Use the following original garment photos as the authority for material, color, details and fit where worn. Missing pixels are occlusions. Complete just the missing areas.",
   ];
   for (const layer of layers) {
     const name = path.basename(layer.photoFit.image);
     if (!/^[a-z0-9-]+\.png$/i.test(name)) fail("Не найдена вырезка вещи.");
     images.push({ data: await readFile(path.join(dataDir, "imported", name)), name });
-    prompt.push(`Image ${images.length}: ${layer.name}. ${(layer.tags || []).join(", ")}. ${layer.fitConcern ? "Wearer confirms poor fit." : ""}`);
+    prompt.push(`Image ${images.length}: ${layer.name}. ${fitDirection(layer)} ${(layer.tags || []).join(", ")}. ${layer.fitConcern ? "Wearer confirms poor fit." : ""}`);
   }
   prompt.push(stylingPrompt);
-  prompt.push("One realistic full-length 2:3 front-view fitting photograph, warm neutral studio backdrop, diffuse daylight. Show entire head and both shoes. Keep all visible tension, creases, bunching and stacking at ankles. Do not smooth, slim, tailor, redesign or improve fit. No extra items or text.");
+  prompt.push("One realistic full-length 2:3 front-view fitting photograph, warm neutral studio backdrop, diffuse daylight. Show entire head and both shoes. For worn sources keep all visible tension, creases, bunching and stacking at ankles. Do not smooth, slim, tailor, redesign or improve fit. No extra items or text.");
   return { images, prompt: prompt.join("\n") };
 }

@@ -8,7 +8,7 @@ import { standardGeometry } from "../scripts/standard-cards.mjs";
 import { finalInputs } from "../scripts/final-looks.mjs";
 import path from "node:path";
 import { alignFrame, maskedPhoto, modelFile } from "../scripts/photo-fit.mjs";
-import { wardrobeImportApi } from "../scripts/import-job-api.mjs";
+import { buildGarmentPrompt, wardrobeImportApi } from "../scripts/import-job-api.mjs";
 
 test("masked areas have no hidden RGB, visible fabric is byte-identical", async () => {
   const rgb = Buffer.from([0,1,2, 105,90,87, 0,1,2, 44,45,46, 0,1,2]);
@@ -75,7 +75,9 @@ test("local photo review, archive, fit feedback and deletion", { skip: !process.
   const route = "wardrobe/" + imported.id;
   assert.equal((await request(route + "/fit-concern", "PATCH", {fitConcern: "yes"})).status, 400);
   assert.equal((await request(route + "/fit-concern", "PATCH", {fitConcern: true})).status, 200);
-  assert.deepEqual(await (await request("wardrobe")).json(), [{ ...imported, fitConcern: true }]);
+  assert.equal((await request(route + "/fit-concern", "PATCH", {fitConcern: true, unworn: "yes"})).status, 400);
+  assert.equal((await request(route + "/fit-concern", "PATCH", {fitConcern: true, unworn: true})).status, 200);
+  assert.deepEqual(await (await request("wardrobe")).json(), [{ ...imported, fitConcern: true, unworn: true }]);
   assert.equal((await request(route, "DELETE")).status, 200);
   assert.deepEqual(await (await request("wardrobe")).json(), []);
   assert.deepEqual(await readdir(path.join(root, "imported")), []);
@@ -104,7 +106,7 @@ test("standard placement removes transparent padding without distorting proporti
 test("finals accept a complete outfit, save the layout locally and expose only the two images", async t => {
   const { request, root } = await fixture(t);
   const layers = ["upperbody", "lowerbody", "shoes"].map(part => ({
-    part, name: part, id: part, photoFit: { image: "/api/import/library/" + part + ".png" },
+    part, unworn: part === "shoes", name: part, id: part, photoFit: { image: "/api/import/library/" + part + ".png" },
     standardFit: { image: "/api/import/library/illustration.png" },
   }));
   await writeFile(path.join(root, "library.json"), JSON.stringify(layers));
@@ -117,6 +119,8 @@ test("finals accept a complete outfit, save the layout locally and expose only t
   const saved = await request("finals", "POST", input);
   assert.equal(saved.status, 201);
   const { id } = await saved.json();
+  const savedLook = JSON.parse(await readFile(path.join(root, "finals", id, "look.json")));
+  assert.deepEqual(savedLook.fitInstructions.map(i => i.unworn), [false, false, true]);
   const [look] = await (await request("finals")).json();
   assert.equal(look.result, null);
   assert.equal(look.id, id);
@@ -128,6 +132,10 @@ test("finals accept a complete outfit, save the layout locally and expose only t
   assert.equal((await request("finals/" + id + "/result.png")).status, 200);
   for (const layer of layers) await writeFile(path.join(root, "imported", layer.id + ".png"), layer.id);
   const built = await finalInputs({ references: [], prompt: "profile" }, root, layers, png);
+  assert.match(built.prompt, /Fill both shoes/);
+  assert.match(built.prompt, /Preserve the photographed fit/);
+  assert.match(buildGarmentPrompt({ part: "upperbody", unworn: true }), /Drape around/);
+  assert.doesNotMatch(buildGarmentPrompt({ part: "upperbody" }), /Drape around/);
   assert.match(built.prompt, /rolling both long sleeves/);
   assert.match(built.prompt, /opening one real collar button/);
   assert.match(built.prompt, /full tuck/);

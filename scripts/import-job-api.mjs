@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 
 import path from "node:path";
 import sharp from "sharp";
 import { digest, modelFile, photoLayers } from "./photo-fit.mjs";
-import { finalInputs, listLooks, saveLook, selectLayers, stylingPrompt } from "./final-looks.mjs";
+import { fitDirection, finalInputs, listLooks, saveLook, selectLayers, stylingPrompt } from "./final-looks.mjs";
 import { loadModelProfile } from "./model-profile.mjs";
 
 const API_ROOT = "/api/import/jobs";
@@ -64,6 +64,7 @@ function normalizeMetadata(value = {}) {
     color,
     secondaryColor,
     tags: Array.isArray(metadata.tags) ? metadata.tags.filter((tag) => typeof tag === "string").map((tag) => tag.trim().toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 12) : [],
+    unworn: metadata.unworn === true,
     boundingBox: normalizeBoundingBox(metadata.boundingBox),
   };
 }
@@ -126,7 +127,9 @@ Asset type: ecommerce catalog product cutout source
 
 Input image: The reference photograph shows the exact garment, either by itself or worn by a person. Use it only to identify and reconstruct the garment.
 
-Primary request: Reconstruct ONLY the complete empty ${name} (${category}) as a clean, front-facing ecommerce catalog product photograph. If a wearer is present, remove them. Remove every other garment, object, and background element. Show the complete item naturally arranged and symmetrical, with no person, body, mannequin, or hanger visible.
+Primary request: Reconstruct ONLY the complete ${name} (${category}) as a clean, front-facing ecommerce catalog product photograph. If a wearer is present, remove them. Remove every other garment, object, and background element. Show the complete item naturally arranged and symmetrical, with no person, body, mannequin, or hanger visible.
+
+${fitDirection(metadata)} For an unworn source use the reference pose when supplied. Only the item should be visible, as on an invisible mannequin.
 
 Garment fidelity: Preserve the reference garment's exact primary color ${primary}${secondary}, material and texture, silhouette, neckline, sleeves, fastenings, pattern, and distinctive details (${details}). Preserve any clearly legible existing graphic or logo exactly, but do not invent or reinterpret uncertain logos, text, pockets, seams, hardware, colors, or decoration.
 
@@ -331,10 +334,10 @@ async function openAIAnalyze({ key, baseUrl, model, image, mime }) {
     body: JSON.stringify({
       model,
       input: [{ role: "user", content: [
-        { type: "input_text", text: "Identify every distinct wearable clothing item visible in this image. A photo may show one isolated garment or a person wearing several items. Return one record per actual item that should enter a wardrobe. Ignore the person's body and non-wearable background objects. For each item, include a tight bounding box around only that item using integer coordinates normalized to a 1000 by 1000 image: x and y are the top-left corner, followed by width and height. Boxes may overlap when garments overlap, but each box must focus on one distinct item. Use only these category ids: upperbody, wholebody_up, lowerbody, accessories_up, shoes. Suggest a concise specific name, primary hex color, optional genuinely distinct secondary hex color, and 1-4 useful lowercase detail tags. If the item is shown on a person, add up to 4 more tags when fit evidence is visible, including signs of poor fit. Prefix these tags with fit: and describe the visible evidence, such as stacking at ankles, tension lines across shoulders or sleeves covering the hands. Consider pose and layering. Skip uncertain fit claims, subjective comfort judgments and on-body fit tags for isolated items." },
+        { type: "input_text", text: "Set unworn true only for items clearly photographed off the body, including loose shoes, flat lays and hangers. Set false when worn or uncertain. Identify every distinct wearable clothing item visible in this image. A photo may show one isolated garment or a person wearing several items. Return one record per actual item that should enter a wardrobe. Ignore the person's body and non-wearable background objects. For each item, include a tight bounding box around only that item using integer coordinates normalized to a 1000 by 1000 image: x and y are the top-left corner, followed by width and height. Boxes may overlap when garments overlap, but each box must focus on one distinct item. Use only these category ids: upperbody, wholebody_up, lowerbody, accessories_up, shoes. Suggest a concise specific name, primary hex color, optional genuinely distinct secondary hex color, and 1-4 useful lowercase detail tags. If the item is shown on a person, add up to 4 more tags when fit evidence is visible, including signs of poor fit. Prefix these tags with fit: and describe the visible evidence, such as stacking at ankles, tension lines across shoulders or sleeves covering the hands. Consider pose and layering. Skip uncertain fit claims, subjective comfort judgments and on-body fit tags for isolated items." },
         { type: "input_image", image_url: `data:${mime};base64,${image.toString("base64")}` },
       ] }],
-      text: { format: { type: "json_schema", name: "wardrobe_items", strict: true, schema: { type: "object", additionalProperties: false, properties: { items: { type: "array", minItems: 0, maxItems: 8, items: { type: "object", additionalProperties: false, properties: { name: { type: "string" }, part: { type: "string", enum: ["upperbody", "wholebody_up", "lowerbody", "accessories_up", "shoes"] }, color: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" }, secondaryColor: { anyOf: [{ type: "string", pattern: "^#[0-9A-Fa-f]{6}$" }, { type: "null" }] }, tags: { type: "array", items: { type: "string" }, maxItems: 8 }, boundingBox: { type: "object", additionalProperties: false, properties: { x: { type: "integer", minimum: 0, maximum: 999 }, y: { type: "integer", minimum: 0, maximum: 999 }, width: { type: "integer", minimum: 1, maximum: 1000 }, height: { type: "integer", minimum: 1, maximum: 1000 } }, required: ["x", "y", "width", "height"] } }, required: ["name", "part", "color", "secondaryColor", "tags", "boundingBox"] } } }, required: ["items"] } } },
+      text: { format: { type: "json_schema", name: "wardrobe_items", strict: true, schema: { type: "object", additionalProperties: false, properties: { items: { type: "array", minItems: 0, maxItems: 8, items: { type: "object", additionalProperties: false, properties: { unworn: { type: "boolean" }, name: { type: "string" }, part: { type: "string", enum: ["upperbody", "wholebody_up", "lowerbody", "accessories_up", "shoes"] }, color: { type: "string", pattern: "^#[0-9A-Fa-f]{6}$" }, secondaryColor: { anyOf: [{ type: "string", pattern: "^#[0-9A-Fa-f]{6}$" }, { type: "null" }] }, tags: { type: "array", items: { type: "string" }, maxItems: 8 }, boundingBox: { type: "object", additionalProperties: false, properties: { x: { type: "integer", minimum: 0, maximum: 999 }, y: { type: "integer", minimum: 0, maximum: 999 }, width: { type: "integer", minimum: 1, maximum: 1000 }, height: { type: "integer", minimum: 1, maximum: 1000 } }, required: ["x", "y", "width", "height"] } }, required: ["unworn", "name", "part", "color", "secondaryColor", "tags", "boundingBox"] } } }, required: ["items"] } } },
     }),
   });
   const result = await response.json().catch(() => ({}));
@@ -465,6 +468,7 @@ export function wardrobeImportApi(options = {}) {
     const record = {
       ...existing,
       id,
+      unworn: metadata.unworn === true,
       name: metadata.name || "New piece",
       part: metadata.part || "upperbody",
       color: metadata.color || "#d8d0c2",
@@ -505,8 +509,14 @@ export function wardrobeImportApi(options = {}) {
           const sourceFile = current.internal.cropFile || current.internal.originalFile;
           const original = { data: await readFile(path.join(dir, sourceFile)), name: sourceFile };
           chromaKeyUsed = chooseChromaKey(current.metadata.color);
+          const images = [original];
+          if (current.metadata.unworn) {
+            const profile = await loadModelProfile(profilePaths);
+            const front = profile.references.find(ref => ["front", "model"].includes(ref.role));
+            if (front) images.push({ data: await readFile(front.file), name: path.basename(front.file) });
+          }
           const basePrompt = options.garmentPrompt || buildGarmentPrompt(current.metadata, chromaKeyUsed);
-          bytes = await openAIEdit({ key, baseUrl: apiBaseUrl(), model: setting("OPENAI_GARMENT_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")), quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1024x1024", images: [original], prompt: current.stages.garment.prompt ? `${basePrompt}\nUser regeneration direction: ${current.stages.garment.prompt}` : basePrompt });
+          bytes = await openAIEdit({ key, baseUrl: apiBaseUrl(), model: setting("OPENAI_GARMENT_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")), quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1024x1024", images, prompt: current.stages.garment.prompt ? `${basePrompt}\nUser regeneration direction: ${current.stages.garment.prompt}` : basePrompt });
           const rawName = `${stageName}-${stage.attempts}-source.png`;
           await writeFile(path.join(dir, rawName), bytes);
           failedAssetUrl = `${ASSET_ROOT}/${current.id}/${rawName}`;
@@ -524,7 +534,7 @@ export function wardrobeImportApi(options = {}) {
           images.push(garment);
           const prompt = [
             profile.prompt,
-            `Image ${images.length}: original source for ${current.metadata.name}. Preserve visible bunching, pulling, uneven hems, sleeve and leg lengths. Never tailor or improve the fit. Observations: ${(current.metadata.tags || []).join(", ")}.`,
+            `Image ${images.length}: original source for ${current.metadata.name}. ${fitDirection(current.metadata)} Never tailor or improve the fit. Observations: ${(current.metadata.tags || []).join(", ")}.`,
             stylingPrompt,
             options.modeledPrompt || "Create a professional horizontal 3:2 editorial fashion photograph of this person wearing the referenced garment. Preserve every garment color, material, fit, construction, graphic, logo and distinctive detail. Keep the complete featured item clearly visible and unobstructed, use understated neutral supporting clothes, realistic anatomy, natural light, authentic fabric, a tasteful real-world setting, and leave environmental space around the model. No text, watermark, product mockup, or synthetic appearance.",
           ];
@@ -608,14 +618,16 @@ export function wardrobeImportApi(options = {}) {
       }
       const concern = url.pathname.match(/^\/api\/import\/wardrobe\/(import-[a-f0-9-]{36})\/fit-concern$/i);
       if (concern && req.method === "PATCH") {
-        const { fitConcern } = await body(req, 1024);
+        const { fitConcern, unworn } = await body(req, 1024);
+        if (unworn !== undefined && typeof unworn !== "boolean") return json(res, 400, { error: "Expected unworn boolean" });
         if (typeof fitConcern !== "boolean") return json(res, 400, { error: "Expected fitConcern boolean" });
         const records = await loadImported();
         const item = records.find(record => record.id === concern[1]);
         if (!item) return json(res, 404, { error: "Imported wardrobe item not found" });
         item.fitConcern = fitConcern;
+        if (unworn !== undefined) item.unworn = unworn;
         await atomicJson(importedFile, records);
-        return json(res, 200, { fitConcern });
+        return json(res, 200, { fitConcern, unworn: item.unworn });
       }
       const wardrobeDeleteMatch = url.pathname.match(/^\/api\/import\/wardrobe\/(import-[a-f0-9-]{36})$/i);
       if (wardrobeDeleteMatch && req.method === "DELETE") {

@@ -68,6 +68,7 @@ function normalizeItem(item) {
     secondaryColor: item.secondaryColor?.toLowerCase() || null,
     tags,
     sourceRefs,
+    unworn: item.unworn === true,
     photoFit: item.photoFit,
   };
 }
@@ -160,6 +161,7 @@ for (const item of prepared) {
     secondaryColor: item.secondaryColor,
     palette: [item.color, item.secondaryColor].filter(Boolean),
     tags: item.tags,
+    unworn: item.unworn,
     image: assetUrl,
     thumbnail: assetUrl,
     modeledImage: modeledUrl || existing?.modeledImage || null,

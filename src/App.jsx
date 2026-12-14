@@ -286,6 +286,10 @@ function ItemEditor({ draft, setDraft, palette, sampling, setSampling, sampleSta
   return (
     <div className="item-editor">
       <label className="fit-concern">
+        <input type="checkbox" checked={draft.unworn} onChange={event => setDraft(current => ({ ...current, unworn: event.target.checked }))} />
+        Снято без примерки · при следующей генерации придать объём по фигуре модели
+      </label>
+      <label className="fit-concern">
         <input type="checkbox" checked={draft.fitConcern} onChange={event => setDraft(current => ({ ...current, fitConcern: event.target.checked }))} />
         Плохая посадка · не предлагать в комплектах
       </label>
@@ -349,7 +353,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
   const [sampling, setSampling] = useState(null);
   const [sampleStatus, setSampleStatus] = useState("");
   const [palette, setPalette] = useState(item.palette || []);
-  const [draft, setDraft] = useState({ fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
+  const [draft, setDraft] = useState({ unworn: Boolean(item.unworn), fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
   const [shaking, setShaking] = useState(false);
   const [closeBlocked, setCloseBlocked] = useState(false);
   const type = TYPE_MAP[item.part]?.singular || "Wardrobe item";
@@ -363,7 +367,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
 
   const isDirty = useMemo(() => {
     const normalizedTags = (tags) => tags.map((tag) => tag.trim()).filter(Boolean);
-    return draft.fitConcern !== Boolean(item.fitConcern) || JSON.stringify({
+    return draft.unworn !== Boolean(item.unworn) || Boolean(item.fitConcern) !== draft.fitConcern || JSON.stringify({
       name: draft.name.trim(),
       part: draft.part,
       color: draft.color?.toLowerCase() || null,
@@ -419,11 +423,11 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
     setSampling(null);
     setSampleStatus("");
     setPalette(item.palette || []);
-    setDraft({ fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
+    setDraft({ unworn: Boolean(item.unworn), fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
   }, [item]);
 
   const cancelEditing = () => {
-    setDraft({ fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
+    setDraft({ unworn: Boolean(item.unworn), fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
     setSampling(null);
     setSampleStatus("");
     onClose();
@@ -435,10 +439,10 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
     setSaving(true);
     setSaveError("");
     try {
-      if (draft.fitConcern !== Boolean(item.fitConcern)) {
+      if (draft.unworn !== Boolean(item.unworn) || Boolean(item.fitConcern) !== draft.fitConcern) {
         const result = await fetch(`/api/import/wardrobe/${item.id}/fit-concern`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fitConcern: draft.fitConcern }),
+          body: JSON.stringify({ fitConcern: draft.fitConcern, unworn: draft.unworn }),
         });
         if (!result.ok) throw new Error("Failed to save");
       }

@@ -59,6 +59,7 @@ function hasCleanupFailure(job) {
 function defaultDraft(job) {
   const metadata = job.metadata || {};
   return {
+    unworn: Boolean(metadata.unworn),
     name: metadata.name || "New piece",
     part: metadata.part || "upperbody",
     color: metadata.color || "#d8d0c2",
@@ -79,6 +80,10 @@ function ReviewEditor({ job, stage, draft, setDraft, regenPrompt, setRegenPrompt
       <img className="import-editor__preview" src={asset} alt={isCrop ? "Detected item crop" : isGarment ? "Extracted garment" : "Generated modeled look"} />
       <div className="import-fields">
         <p className="import-editor__stage">{photo ? "Вырезка из фото" : isCrop ? "Detected item" : isGarment ? "Garment image" : "Modeled image"}</p>
+        {(isCrop || isGarment) && <label className="fit-concern">
+          <input type="checkbox" checked={draft.unworn} onChange={e => setDraft({ ...draft, unworn: e.target.checked })} />
+          Снято без примерки · при генерации придать объём по фигуре модели
+        </label>}
         {photo && <p className="import-card__detail">Проверьте края и пропуски. В «Details» можно записать замечания о посадке. Скрытые части останутся пустыми.</p>}
         {isCrop ? <p className="import-card__detail">Check that this crop contains the complete intended item. Approving it starts the clean garment-image generation.</p> : isGarment ? (
           <>
@@ -215,6 +220,9 @@ export function WardrobeImportFlow({ onGarmentApproved, onModeledApproved }) {
   const perform = async (job, stage, action, prompt = "") => {
     setBusyId(job.id); setError("");
     try {
+      if ((stage === "crop" && action === "approve") || (stage === "garment" && action === "regenerate")) {
+        await api(`${API}/${job.id}/metadata`, { method: "PATCH", body: JSON.stringify({ metadata: { unworn: drafts[job.id].unworn } }) });
+      }
       if (stage === "garment" && action === "approve") {
         const draft = drafts[job.id];
         const metadata = { ...draft, secondaryColor: draft.secondaryColor || null, tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean) };
