@@ -20,6 +20,7 @@ Default to direct database import when the user asks to add clothes to Wardrobe.
 ## Rules
 
 - Read and follow the built-in `imagegen` skill before generating or editing an image.
+- Use the local photo extraction workflow below for worn clothes.
 - Preserve every source image unchanged. When importing into Wardrobe, archive the input photos under `data/sources/<batch>/` before making working copies. Use a descriptive batch folder, preserve filenames, and leave the user's originals in place. Reuse identical copies. If a filename already exists with different content, use a unique batch folder. Keep these photos out of Git.
 - Produce one clothing item per PNG, except an established matching pair such as shoes.
 - Remove the wearer, skin, hair, mannequin, hanger, props, other layers, and scene.
@@ -92,7 +93,19 @@ Set `sourceRefs` to the repository-relative paths of the archived originals that
 
 When the source shows the item being worn, add short tags for visible fit observations, including possible fit issues. Use the user's language and prefix each observation with `fit:` (English) or `посадка:` (Russian). Examples include `посадка: складки у щиколоток`, `посадка: натяжение в плечах` and `посадка: рукав закрывает кисть`. Describe what the photo shows. Treat pose, layering and hidden areas as limits on what you can infer. Include a reported issue such as pinching only if the user confirms it. Skip on-body fit tags when only an isolated garment or a generated preview is available. Use original worn photos as evidence for these tags and keep them out of the cutout prompt.
 
-### 3. Prepare focused references
+### 3. Extract worn clothes locally by default
+
+For a person wearing clothes, run the following after archiving and preparing the manifest. Use `npm run fit:setup` once if the local model is missing.
+
+```bash
+npm run fit:build -- --manifest "$WORK/manifest.json"
+```
+
+Compare each PNG under `$WORK/items/` with its primary source. Check the shoulders, cuffs, waist, crotch, knees and hems where visible. Preserve wrinkles, tension, asymmetry, stacking, and visible poor fit. Empty spaces behind hands, a phone or other layers are expected. Keep those pixels transparent. Check for leaked skin, background and missing edges. If needed, choose a better source or add normalized exclusion polygons under `adjustment.exclude` and rerun. Hold ambiguous layers. Do not reconstruct missing pieces to pass QA.
+
+In `$WORK/photo-manifest.json`, change only verified items from `review` to `accepted`. Preserve the generated `photoFit` data. Use this file in step 8 instead of the original manifest. Skip steps 4–6. Skip step 7 unless the user requested an illustration. For an existing item with archived sources, use the library workflow in README to retain its ID. Do not import it twice.
+
+### 3a. Prepare focused references for isolated garments or explicitly requested illustrations
 
 For each generated item, crop the strongest view with about 12% padding and preserve enough context to distinguish the target from underlayers. Add at most one complementary crop when it shows important construction unavailable in the primary view. Inspect labeled crop contact sheets before generation.
 
@@ -139,13 +152,13 @@ Inspect checkerboard contact sheets of at most 12 items and compare sensitive re
 
 Read the profile JSON from the command above. Inspect all `references[].file` images and confirm they show the same person. Keep profile paths, measurements and filled prompts out of Git, saved manifests and user-facing reports.
 
-For every accepted cutout, attach all person photos in the returned order to Imagegen, then the exact garment PNG. Substitute the complete profile `prompt` below, including any measurement guidance. Set N to the number of person photos plus one. Save a horizontal 16:9 PNG as `$WORK/modeled/SLUG.png` and set `modeledFile` to `SLUG.png` in the manifest.
+For every accepted cutout, attach all person photos in the returned order to Imagegen, then the verified photo layer or original garment crop. Never use a generated card as the source for a second generation. Substitute the complete profile `prompt` below, including any measurement guidance. Set N to the number of person photos plus one. Save a horizontal 16:9 PNG as `$WORK/modeled/SLUG.png` and set `modeledFile` to `SLUG.png` in the manifest.
 
 Use this generation brief:
 
 ```text
 [PROFILE PROMPT]
-Image [N]: exact garment to wear.
+Image [N]: exact garment to wear. Preserve [OBSERVED FIT ISSUES] including folds and tension. Never silently tailor or improve the fit.
 Create a professional horizontal 16:9 editorial fashion photograph of this person wearing that exact clothing item.
 
 Preserve the person's recognizable face, hair, age, build, skin texture, and body proportions. Preserve the featured garment precisely: color, material, fit, construction, pattern, graphics, logos, text, proportions, closure, and distinctive details. Do not redesign, simplify, replace, or reinterpret it.
@@ -180,4 +193,4 @@ For cutout-only delivery, create the requested new child folder under the reposi
 
 ## Finish
 
-Return the imported count, skipped/held items, absolute database path, and gallery verification result. Display up to 12 final cutouts in chat. Mention any unrecoverable fragments briefly.
+Return the imported count, skipped/held items, absolute database path, and gallery verification result. For any requested generated views, label them as illustrations and never use them to judge fit. Display up to 12 final cutouts in chat. Mention any unrecoverable fragments briefly.

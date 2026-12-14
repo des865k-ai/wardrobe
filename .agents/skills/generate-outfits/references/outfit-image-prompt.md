@@ -26,6 +26,8 @@ Composition/framing: Horizontal 16:9 image. Show the complete person and outfit 
 
 Lighting/mood: Warm professional natural light, realistic shadows, and restrained editorial color grading.
 
+Visible source fit observations: [FIT OBSERVATIONS PER GARMENT]. Preserve bunching, tension, length, asymmetry and creases. Do not tailor, smooth, tuck or resize clothes to flatter the wearer.
+
 Garment fidelity: Preserve every referenced garment precisely: color, material, fit, construction, pattern, graphics, logos, text, proportions, distinctive details, and real closure construction. Keep the top and bottom recognizable without changing their natural length, tuck, or construction.
 
 [Layered-look clause: Layer the exact inner top and outer layer naturally so both remain visibly identifiable. First inspect the outer reference. If it has a real full front button or zipper closure, it may be worn naturally open or partly open using only that closure. If it is a pullover or has no full front opening, keep it closed exactly as designed and reveal the inner top only at its real collar or neckline, sleeve or cuff edge, or a natural 2–4 cm untucked hem below the outer layer. Never invent, add, split, unzip, unbutton, or simulate a closure. Keep the outer garment at its true length even when it overlaps the waistband.]
@@ -33,4 +35,4 @@ Garment fidelity: Preserve every referenced garment precisely: color, material, 
 Avoid: Completely hidden selected garments, invented zippers, buttons, openings or plackets, unnatural layering, extra layers, hats, bags, scarves, jewelry, visible unreferenced undershirts, crossed arms, hands blocking clothing, garment redesign, changed logos or text, cropped feet, extra people, text overlays, watermarks, studio cutout appearance, or synthetic AI polish.
 ```
 
-Use a corrective pass rather than repeating the same prompt when an output fails. Attach the failed output and exact references, name the concrete failure, preserve successful parts, and restate the relevant fidelity or layering constraint.
+Use a corrective pass rather than repeating the same prompt when an output fails. Attach the original references again, name the concrete failure, preserve successful parts, and restate the relevant fidelity or layering constraint.

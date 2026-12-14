@@ -2,7 +2,7 @@
 
 # Wardrobe
 
-Your clothes, extracted and organized with gpt-image.
+A local wardrobe with photo-based garment cards and a mannequin for mixing outfits.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-191919?style=flat-square)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-191919?style=flat-square)](package.json)
@@ -22,10 +22,19 @@ git clone https://github.com/tandpfun/wardrobe.git
 cd wardrobe
 npm install
 cp .env.example .env
+npm run fit:setup
 npm run dev
 ```
 
-The browser importer requires `OPENAI_API_KEY` in `.env` and at least one personal reference photo. The bundled Codex skills can use the same profile independently.
+### Photo cards and mannequin
+
+The default browser import runs on the local CPU. Setup downloads the [SegFormer clothes ONNX model](https://huggingface.co/Xenova/segformer_b2_clothes) once (110 MB) and verifies its SHA-256. No API key or personal profile is required. Upload an upright photo of one person in JPG, WebP or PNG. Check each detected layer before approving. The three groups are upper clothing, bottoms and shoes. Layered items can merge and skin, props or background may be misclassified. Use another view if the crop is incomplete. Approving archives the original under `data/sources/browser/`.
+
+The mask keeps the photographed fabric at up to 2000 px on the long side of the upright frame. Occlusions remain gaps. The **Манекен** tab overlays these layers on a schematic figure. Garments from the same full-length shot share one transform. Across photos scale and placement are approximate. Adjust the sliders per item in the browser. This is a flat collage and cannot predict fit or interactions between layers. Use **Плохая посадка** and Save to exclude a piece from default selection and outfit suggestions. The flag is saved in the shared catalog. Other edits and placement sliders are browser-local.
+
+To add photo layers to existing records with archived `sourceRefs`, run `npm run fit:build`, inspect `data/fit-review/`, then run `npm run fit:build -- --write`. Add `--refresh` to reprocess existing layers. Legacy illustrations and IDs are preserved. Optional `data/fit-adjustments.json` maps item IDs to a zero-based `view`, an array `exclude` of polygons made of normalized [x, y] points, and `placement` [centerX, topY, height] in the mannequin's 400 × 900 coordinates. Keep all local assets out of Git.
+
+The optional studio importer requires `OPENAI_API_KEY` in `.env` and at least one personal reference photo. Selecting it sends images to OpenAI and produces illustrations that may change fit.
 
 Open [localhost:5173](http://localhost:5173).
 
@@ -90,9 +99,9 @@ If you are setting up Wardrobe for a user, ask how they want to import their clo
 
 ## What it does
 
-- Detects every garment in a photo with the OpenAI Responses API
-- Extracts clean product cutouts with the OpenAI Images API
-- Generates an optional modeled editorial preview
+- Extracts on-body photo layers with local segmentation
+- Combines photo layers on a mannequin
+- Supports optional studio illustrations with the OpenAI Responses and Images APIs
 - Keeps originals, jobs, generated images, and the JSON database local in `data/`
 - Supports drag, drop, paste, editing, review, regeneration, and approval
 
@@ -100,7 +109,7 @@ If you are setting up Wardrobe for a user, ask how they want to import their clo
 
 | Variable | Default |
 | --- | --- |
-| `OPENAI_API_KEY` | Required |
+| `OPENAI_API_KEY` | Studio mode only |
 | `OPENAI_VISION_MODEL` | `gpt-5.4-mini` |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2` |
 | `OPENAI_IMAGE_QUALITY` | `high` |

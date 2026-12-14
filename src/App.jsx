@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Plus, Trash, X } from "@phosphor-icons/react";
 import { WardrobeImportFlow } from "./import-flow.jsx";
+import { Mannequin } from "./Mannequin.jsx";
 import { OptimizedImage } from "./OptimizedImage.jsx";
 
 const STORAGE_KEY = "open-wardrobe-edits-v1";
@@ -165,8 +166,9 @@ function GalleryItem({ item, selected, onOpen }) {
       aria-pressed={selected}
       data-testid={`wardrobe-item-${item.id}`}
     >
+      {item.fitConcern && <span className="fit-flag">Плохая посадка</span>}
       <OptimizedImage
-        src={item.thumbnail || item.image}
+        src={item.photoFit?.image || item.thumbnail || item.image}
         alt=""
         sizes="(max-width: 520px) calc(50vw - 16px), (max-width: 860px) calc(33vw - 18px), 180px"
         breakpoints={[120, 180, 240, 320, 480]}
@@ -283,6 +285,10 @@ function ItemEditor({ draft, setDraft, palette, sampling, setSampling, sampleSta
 
   return (
     <div className="item-editor">
+      <label className="fit-concern">
+        <input type="checkbox" checked={draft.fitConcern} onChange={event => setDraft(current => ({ ...current, fitConcern: event.target.checked }))} />
+        Плохая посадка · не предлагать в комплектах
+      </label>
       <label className="field">
         <span>Name</span>
         <input
@@ -335,7 +341,7 @@ function ItemEditor({ draft, setDraft, palette, sampling, setSampling, sampleSta
   );
 }
 
-function ItemViewer({ item, onClose, onSave, onDelete }) {
+function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
   const closeButtonRef = useRef(null);
   const imageRef = useRef(null);
   const samplingCanvasRef = useRef(null);
@@ -343,11 +349,13 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
   const [sampling, setSampling] = useState(null);
   const [sampleStatus, setSampleStatus] = useState("");
   const [palette, setPalette] = useState(item.palette || []);
-  const [draft, setDraft] = useState({ name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
+  const [draft, setDraft] = useState({ fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
   const [shaking, setShaking] = useState(false);
   const [closeBlocked, setCloseBlocked] = useState(false);
   const type = TYPE_MAP[item.part]?.singular || "Wardrobe item";
-  const hasModeledImage = Boolean(item.modeledImage);
+  const [catalog, setCatalog] = useState(false);
+  const photo = item.photoFit && !catalog;
+  const hasModeledImage = Boolean(item.modeledImage && !photo);
   const pieceRotation = useMemo(() => {
     const hash = [...item.id].reduce((total, character) => total + character.charCodeAt(0), 0);
     return `${(hash % 9) - 4}deg`;
@@ -355,7 +363,7 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
 
   const isDirty = useMemo(() => {
     const normalizedTags = (tags) => tags.map((tag) => tag.trim()).filter(Boolean);
-    return JSON.stringify({
+    return draft.fitConcern !== Boolean(item.fitConcern) || JSON.stringify({
       name: draft.name.trim(),
       part: draft.part,
       color: draft.color?.toLowerCase() || null,
@@ -411,20 +419,37 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
     setSampling(null);
     setSampleStatus("");
     setPalette(item.palette || []);
-    setDraft({ name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
+    setDraft({ fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
   }, [item]);
 
   const cancelEditing = () => {
-    setDraft({ name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
+    setDraft({ fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
     setSampling(null);
     setSampleStatus("");
     onClose();
   };
 
-  const saveEditing = () => {
-    onSave({ ...item, ...draft, name: draft.name.trim(), tags: draft.tags.map((tag) => tag.trim()).filter(Boolean) });
-    setSampling(null);
-    setSampleStatus("Changes saved.");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const saveEditing = async () => {
+    setSaving(true);
+    setSaveError("");
+    try {
+      if (draft.fitConcern !== Boolean(item.fitConcern)) {
+        const result = await fetch(`/api/import/wardrobe/${item.id}/fit-concern`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fitConcern: draft.fitConcern }),
+        });
+        if (!result.ok) throw new Error("Failed to save");
+      }
+      onSave({ ...item, ...draft, name: draft.name.trim(), tags: draft.tags.map((tag) => tag.trim()).filter(Boolean) });
+      setSampling(null);
+      setSampleStatus("Changes saved.");
+    } catch {
+      setSaveError("Изменения не сохранены. Попробуйте ещё раз.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleImageLoad = (event) => {
@@ -454,7 +479,7 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
     >
       <OptimizedImage
         ref={imageRef}
-        src={item.image}
+        src={photo ? item.photoFit.image : item.image}
         alt={`Selected ${type.toLowerCase()}`}
         sizes="(max-width: 520px) 40vw, 300px"
         breakpoints={[160, 240, 320, 480, 640]}
@@ -503,6 +528,14 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
         </>
       )}
 
+      {item.photoFit && <div className="fit-actions">
+        {item.photoFit.image !== item.image && <button onClick={() => { setSampling(null); setCatalog(!catalog); }}>
+          {catalog ? "Вернуть фото" : "Иллюстрация"}
+        </button>}
+        <button onClick={() => isDirty ? nudgeUnsaved() : onTry(item.id)}>На манекен</button>
+        {photo && <a href={item.photoFit.image} target="_blank" rel="noreferrer">Увеличить</a>}
+        <p>{photo ? "Вырезка с фото. Закрытые участки не дорисованы." : "Иллюстрация ИИ. Посадка может отличаться."}</p>
+      </div>}
       <div className="viewer-details editing">
         <ItemEditor
           draft={draft}
@@ -513,6 +546,7 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
           sampleStatus={sampleStatus}
         />
 
+        {saveError && <p role="alert">{saveError}</p>}
         {closeBlocked && <p className="unsaved-notice" role="status">Save or cancel changes before closing.</p>}
 
         <div className="viewer-actions">
@@ -521,7 +555,7 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
           </button>
           <span className="action-spacer" />
           <button className="secondary-button" type="button" onClick={cancelEditing}>Cancel</button>
-          <button className="primary-button" type="button" onClick={saveEditing}>
+          <button className="primary-button" type="button" disabled={saving} onClick={saveEditing}>
             <Check size={15} weight="bold" aria-hidden="true" /> Save
           </button>
         </div>
@@ -535,6 +569,9 @@ function ItemViewer({ item, onClose, onSave, onDelete }) {
 export function App() {
   const [items, setItems] = useState([]);
   const [activeType, setActiveType] = useState("all");
+  const [fitting, setFitting] = useState(false);
+  const [initialId, setInitialId] = useState(null);
+  const canTry = items.some(item => item.photoFit);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -604,13 +641,17 @@ export function App() {
   }, []);
 
   return (
-    <div className={`app-shell${selectedItem ? " has-selection" : ""}`}>
+    <div className={`app-shell${selectedItem ? " has-selection" : ""}${fitting ? " is-fitting" : ""}`}>
       <main className="gallery-pane">
         <header className="gallery-header">
           <div className="gallery-meta-row">
-            <p className="piece-count">{items.length} {items.length === 1 ? "piece" : "pieces"}</p>
+            <p className="piece-count">Wardrobe · {items.length}</p>
+            {canTry && <div className="fit-switch">
+              <button aria-pressed={!fitting} onClick={() => setFitting(false)}>Вещи</button>
+              <button aria-pressed={fitting} onClick={() => { setInitialId(null); setFitting(true); }}>Манекен</button>
+            </div>}
           </div>
-          <nav className="category-nav" aria-label="Filter wardrobe by item type">
+          {!fitting && <nav className="category-nav" aria-label="Filter wardrobe by item type">
             {TYPES.map((type) => (
               <button
                 key={type.id}
@@ -622,14 +663,15 @@ export function App() {
                 {type.label}
               </button>
             ))}
-          </nav>
+          </nav>}
         </header>
 
         {error && <p className="status error">{error}</p>}
         {!error && loading && <p className="status">Loading wardrobe</p>}
         {!error && !loading && !items.length && <p className="status empty">Drop, paste, or add a photo to import your first piece.</p>}
 
-        {!!items.length && (
+        {fitting && canTry && <Mannequin items={items} initialId={initialId} />}
+        {!fitting && !!items.length && (
           <section className="gallery-grid" aria-label={`${TYPE_MAP[activeType]?.label || "All"} wardrobe items`}>
             {visibleItems.map((item) => (
               <GalleryItem
@@ -643,7 +685,7 @@ export function App() {
         )}
       </main>
 
-      {selectedItem && <ItemViewer item={selectedItem} onClose={() => setSelectedId(null)} onSave={saveItem} onDelete={deleteItem} />}
+      {selectedItem && <ItemViewer onTry={id => { setSelectedId(null); setInitialId(id); setFitting(true); }} item={selectedItem} onClose={() => setSelectedId(null)} onSave={saveItem} onDelete={deleteItem} />}
       <WardrobeImportFlow onGarmentApproved={addImportedItem} onModeledApproved={attachImportedModeledImage} />
     </div>
   );

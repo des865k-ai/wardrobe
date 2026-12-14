@@ -68,6 +68,7 @@ function normalizeItem(item) {
     secondaryColor: item.secondaryColor?.toLowerCase() || null,
     tags,
     sourceRefs,
+    photoFit: item.photoFit,
   };
 }
 
@@ -120,6 +121,9 @@ for (const item of accepted) {
   if (path.dirname(source) !== itemsDir) throw new Error(`${item.slug}: file must be directly inside the items directory`);
   if (!(await stat(source)).isFile()) throw new Error(`${item.slug}: source is not a file`);
   const { bytes, hash } = await validatePng(source, item.slug);
+  if (item.photoFit && (item.photoFit.hash !== hash || !item.sourceRefs.includes(item.photoFit.source) || !item.photoFit.box)) {
+    throw new Error(`${item.slug}: photo layer or its source changed after extraction`);
+  }
   const uuid = stableUuid(hash);
   const id = `import-${uuid}`;
   const assetName = `${id}-garment.png`;
@@ -160,6 +164,9 @@ for (const item of prepared) {
     thumbnail: assetUrl,
     modeledImage: modeledUrl || existing?.modeledImage || null,
     importJobId: item.uuid,
+    ...(item.photoFit && { photoFit: {
+      image: assetUrl, source: item.photoFit.source, box: item.photoFit.box, placement: item.photoFit.placement,
+    } }),
     ...(item.sourceRefs.length ? { sourceRefs: item.sourceRefs } : {}),
   };
   if (existingIndex === -1) nextRecords.push(record);

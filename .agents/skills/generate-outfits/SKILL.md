@@ -40,6 +40,8 @@ Read `data/library.json`. Resolve `/api/import/library/FILENAME` assets to `data
 - `accessories_up` — optional accessories
 - `shoes` — optional shoes
 
+Exclude items with `fitConcern: true` unless the user explicitly requests them. An unset flag does not confirm good fit. Use `photoFit.image` first and inspect the original under `sourceRefs` when assessing fit. Never infer an improved fit from an illustration. For photo collages use the local mannequin view. Generate a styled illustration only on explicit request.
+
 Create checkerboard contact sheets of at most 12 garment cutouts and inspect them. Use both metadata and visual evidence; do not style from filenames or colors alone.
 
 Use `fit:` and `посадка:` tags as observations about how a garment sat in a source photo or feedback from the wearer. When the user asks to avoid a fit issue, exclude garments with matching tags. If an observation affects an outfit you suggest, explain how, taking the shoes and layers into account. Treat missing fit tags as unknown fit.
@@ -84,6 +86,8 @@ Use stable lowercase hyphenated IDs. Reject duplicate garment combinations even 
 
 ## 3. Prepare references and prompts
 
+For each garment below use the photo layer or an original crop. Never chain a rendered catalog card or an earlier outfit into a new generation. Preserve the visible fit issues and transfer the fit observations to the prompt. Label any generated photo as an illustration. If fit cannot be verified, say so.
+
 Create one generation package per outfit:
 
 1. All profile photos from `references[].file` in the returned order. Inspect each and confirm they show the same person.
@@ -113,6 +117,7 @@ Require:
 - recognizable identity, face, hair, age, build, and body proportions
 - every selected garment present and recognizable
 - exact garment color, material, fit, construction, graphics, logos, text, proportions, and closures
+- no corrected or hidden fit issues compared with the source photographs
 - complete head-to-shoes framing with readable outfit and realistic anatomy
 - natural layering without invented openings or hidden inner pieces
 - no unselected visible garments except plain neutral shoes or invisible basics when no shoes were selected
