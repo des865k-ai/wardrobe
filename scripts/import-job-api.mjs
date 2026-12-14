@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 
 import path from "node:path";
 import sharp from "sharp";
 import { digest, modelFile, photoLayers } from "./photo-fit.mjs";
-import { finalInputs, listLooks, saveLook, selectLayers } from "./final-looks.mjs";
+import { finalInputs, listLooks, saveLook, selectLayers, stylingPrompt } from "./final-looks.mjs";
 import { loadModelProfile } from "./model-profile.mjs";
 
 const API_ROOT = "/api/import/jobs";
@@ -525,6 +525,7 @@ export function wardrobeImportApi(options = {}) {
           const prompt = [
             profile.prompt,
             `Image ${images.length}: original source for ${current.metadata.name}. Preserve visible bunching, pulling, uneven hems, sleeve and leg lengths. Never tailor or improve the fit. Observations: ${(current.metadata.tags || []).join(", ")}.`,
+            stylingPrompt,
             options.modeledPrompt || "Create a professional horizontal 3:2 editorial fashion photograph of this person wearing the referenced garment. Preserve every garment color, material, fit, construction, graphic, logo and distinctive detail. Keep the complete featured item clearly visible and unobstructed, use understated neutral supporting clothes, realistic anatomy, natural light, authentic fabric, a tasteful real-world setting, and leave environmental space around the model. No text, watermark, product mockup, or synthetic appearance.",
           ];
           if (stage.prompt) prompt.push(`User regeneration direction: ${stage.prompt}`);

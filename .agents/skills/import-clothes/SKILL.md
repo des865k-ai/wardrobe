@@ -163,6 +163,8 @@ Create a professional horizontal 16:9 editorial fashion photograph of this perso
 
 Preserve the person's recognizable face, hair, age, build, skin texture, and body proportions. Preserve the featured garment precisely: color, material, fit, construction, pattern, graphics, logos, text, proportions, closure, and distinctive details. Do not redesign, simplify, replace, or reinterpret it.
 
+Style the outfit for its occasion, proportions and fabrics. Respect explicit instructions and keep the source styling for a strict fit check. Otherwise choose zero, one or two small reversible changes only when they improve the overall look. For a casual woven shirt, consider rolling both long sleeves neatly to just below the elbows or opening one real collar button. For tailored trousers, consider a full tuck to show the waistband. With relaxed jeans, consider a small front tuck or leave the hem out. Only tuck a sufficiently long, flexible top. Never invent closures, roll short sleeves or tuck outerwear. Show realistic folded fabric, cuff thickness and natural fullness at the waist. Keep the original cut, body shape, fabric and all unrelated wrinkles. Never use styling to hide a visible or reported fit problem.
+
 Use understated neutral supporting clothes that complete the outfit without covering or competing with the featured item. Keep the full featured item and every important detail visible. Use a natural pose with arms and accessories away from it.
 
 Place the person in a tasteful real-world setting with warm professional natural light, realistic shadows, authentic skin and fabric texture, and restrained editorial color grading. Leave environmental breathing room for flexible cropping.

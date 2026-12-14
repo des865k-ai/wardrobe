@@ -117,6 +117,11 @@ test("finals accept a complete outfit, save the layout locally and expose only t
   assert.equal((await request("finals/" + id + "/result.png")).status, 200);
   for (const layer of layers) await writeFile(path.join(root, "imported", layer.id + ".png"), layer.id);
   const built = await finalInputs({ references: [], prompt: "profile" }, root, layers, png);
+  assert.match(built.prompt, /rolling both long sleeves/);
+  assert.match(built.prompt, /opening one real collar button/);
+  assert.match(built.prompt, /full tuck/);
+  assert.match(built.prompt, /Never use styling to hide/);
+  assert.doesNotMatch(built.prompt, /tailor, tuck/);
   assert.deepEqual(built.images.map(file => file.name), ["mannequin.png", "upperbody.png", "lowerbody.png", "shoes.png"]);
   assert.deepEqual(built.images.slice(1).map(file => file.data.toString()), input.garmentIds);
 });

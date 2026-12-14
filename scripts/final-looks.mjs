@@ -3,6 +3,8 @@ import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
+export const stylingPrompt = `Style the outfit for its occasion, proportions and fabrics. Respect explicit instructions and keep the source styling for a strict fit check. Otherwise choose zero, one or two small reversible changes only when they improve the overall look. For a casual woven shirt, consider rolling both long sleeves neatly to just below the elbows or opening one real collar button. For tailored trousers, consider a full tuck to show the waistband. With relaxed jeans, consider a small front tuck or leave the hem out. Only tuck a sufficiently long, flexible top. Never invent closures, roll short sleeves or tuck outerwear. Show realistic folded fabric, cuff thickness and natural fullness at the waist. Keep the original cut, body shape, fabric and all unrelated wrinkles. Never use styling to hide a visible or reported fit problem.`;
+
 const root = "/api/import/finals";
 const validId = /^[a-f0-9-]{36}$/i;
 const fail = message => { throw Object.assign(new Error(message), { status: 400 }); };
@@ -64,7 +66,7 @@ export async function finalInputs(profile, dataDir, layers, image) {
   images.push({ data: image, name: "mannequin.png" });
   const prompt = [
     profile.prompt,
-    `Image ${images.length} is a layout guide for the final outfit, including placement, layering, and hem lengths. Show the fully dressed reference person in this pose. Use the front reference for identity and keep the natural proportions.`,
+    `Image ${images.length} is a layout guide for the final outfit, including placement, layering, and original hem lengths before styling. Show the fully dressed reference person in this pose. Use the front reference for identity and keep the natural proportions.`,
     "Use the following original garment photos as the authority for material, color, details and actual fit. Missing pixels are occlusions. Complete just the missing areas.",
   ];
   for (const layer of layers) {
@@ -73,6 +75,7 @@ export async function finalInputs(profile, dataDir, layers, image) {
     images.push({ data: await readFile(path.join(dataDir, "imported", name)), name });
     prompt.push(`Image ${images.length}: ${layer.name}. ${(layer.tags || []).join(", ")}. ${layer.fitConcern ? "Wearer confirms poor fit." : ""}`);
   }
-  prompt.push("One realistic full-length 2:3 front-view fitting photograph, warm neutral studio backdrop, diffuse daylight. Show entire head and both shoes. Keep all visible tension, creases, bunching and stacking at ankles. Do not smooth, slim, tailor, tuck, redesign or improve fit. No extra items or text.");
+  prompt.push(stylingPrompt);
+  prompt.push("One realistic full-length 2:3 front-view fitting photograph, warm neutral studio backdrop, diffuse daylight. Show entire head and both shoes. Keep all visible tension, creases, bunching and stacking at ankles. Do not smooth, slim, tailor, redesign or improve fit. No extra items or text.");
   return { images, prompt: prompt.join("\n") };
 }
