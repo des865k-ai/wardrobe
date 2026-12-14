@@ -118,7 +118,7 @@ export function Mannequin({ items, initialId }) {
         return [x - 3, y + offset, Math.round(h * 1.035)];
       }
       if (i === 1) return [x - 3, y + 43, h];
-      return [200, 797, 102];
+      return fit.feet ? [200, 830, 66] : [200, 797, 102];
     }
     if (selected[i].standard) return fit.placement;
     // A shoe pair from a different pose has no common frame with the pants.
@@ -154,6 +154,17 @@ export function Mannequin({ items, initialId }) {
             const { image, source } = selected[i].layer;
             const [center, y, height] = position(i);
             const width = widthOf(i);
+            const { feet, box } = selected[i].layer;
+            if (i === 2 && selected[i].portrait && feet) {
+              // Foot centers on the 400 × 900 front portrait, independent of trouser cuffs.
+              const span = height * 1.2;
+              return feet.map((rect, side) => (
+                <svg key={side} x={center + (side ? 71 : -66) - span / 2} y={y}
+                  width={span} height={height} viewBox={rect.join(" ")} preserveAspectRatio="none" overflow="hidden">
+                  <image href={image} width={box.width} height={box.height} />
+                </svg>
+              ));
+            }
             if (i === 2 && cuffs && openings && source !== selected[1].layer.source) {
               return openings.centers.map((anchor, side) => {
                 const target = position(1)[0] + (cuffs.centers[side] - .5) * widthOf(1);

@@ -36,6 +36,8 @@ Each garment can have a photographed layer (`photoFit`) and a generated full fro
 
 New browser imports start with local masks. To prepare complete cards in Codex, supply the original mask and the active front view as pose reference. Request one transparent PNG per garment, with restored occlusions, a level camera, natural volume, arms down and no visible body. Review before installing. In a private JSON file map each library ID to `{"file":"path/to/card.png","target":[200,354,454]}`. Optional target entries specify the center X, top and height of the visible garment on the 400 × 900 stage. Run `npm run fit:cards -- path/to/cards.json`. The installer accounts for transparent margins and preserves the original masks and IDs.
 
+For shoes, match the camera angle and outward toe directions of the front profile. Show both shoes as worn, with foreshortened toes and visible front sole edges. Avoid overhead views and visible insoles. Leave a clear vertical gap through the center of the transparent PNG. Check both ankles and toes with and without trousers.
+
 After choosing a top and bottom, optionally add shoes. **Сохранить для Codex** stores a snapshot and the selected source filenames under `data/finals/<id>/`. Use the displayed request in the project chat. This local action does not start a background job. The first generated `result.png` in that folder appears under **Финалы** when refreshed. Anyone with access to the shared app can see these portraits. **Создать через API** is available only with an API key and a personal reference. It sends the layout, profile and original photo layers in one image edit.
 
 ### Photo cards and mannequin

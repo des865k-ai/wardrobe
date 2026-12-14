@@ -130,7 +130,7 @@ Primary request: Reconstruct ONLY the complete empty ${name} (${category}) as a 
 
 Garment fidelity: Preserve the reference garment's exact primary color ${primary}${secondary}, material and texture, silhouette, neckline, sleeves, fastenings, pattern, and distinctive details (${details}). Preserve any clearly legible existing graphic or logo exactly, but do not invent or reinterpret uncertain logos, text, pockets, seams, hardware, colors, or decoration.
 
-Composition: Centered straight-on product view. Keep the entire garment inside the frame with generous, even padding on every side. No cropping or truncation.
+Composition: ${category === "shoes" ? "One complete pair as worn by an invisible standing person in a full-length frontal portrait. Slight downward camera angle, heels inward, toes turned outward, visible front sole edges. Clear vertical gap through the center. No overhead view or visible insoles." : "Centered straight-on product view."} Keep the entire garment inside the frame with generous, even padding on every side. No cropping or truncation.
 
 Background: Perfectly flat, absolutely uniform solid ${chromaKey} chroma-key color, edge-to-edge. No shadows, gradient, texture, vignette, floor, horizon, reflection, or lighting variation.
 

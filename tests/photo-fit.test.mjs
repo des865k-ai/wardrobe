@@ -81,6 +81,17 @@ test("local photo review, archive, fit feedback and deletion", { skip: !process.
   assert.deepEqual(await readdir(path.join(root, "imported")), []);
 });
 
+test("shoe cards locate each foot independently and skip joined silhouettes", async () => {
+  const pair = async x => sharp(Buffer.from(
+    '<svg width="100" height="40"><rect x="8" y="5" width="42" height="30"/>' +
+    '<rect x="' + x + '" y="7" width="30" height="27"/></svg>'
+  )).png().toBuffer();
+  const target = [200, 801, 70];
+  assert.deepEqual((await standardGeometry(await pair(60), target, "shoes")).feet,
+    [[8, 5, 42, 30], [60, 7, 30, 27]]);
+  assert.equal((await standardGeometry(await pair(50), target, "shoes")).feet, undefined);
+});
+
 test("standard placement removes transparent padding without distorting proportions", async () => {
   const bytes = await sharp({ create: { width: 40, height: 80, channels: 4, background: "navy" } })
     .extend({ left: 20, right: 40, top: 10, bottom: 30, background: "#00000000" }).png().toBuffer();

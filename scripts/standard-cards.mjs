@@ -15,7 +15,7 @@ export function standardPlacement(box, frame, [center, y, height]) {
   ].map(Math.round);
 }
 
-export async function standardGeometry(bytes, target) {
+export async function standardGeometry(bytes, target, part) {
   const img = sharp(bytes);
   const { format, width, height, hasAlpha } = await img.metadata();
   if (format !== "png" || !hasAlpha) throw new Error("Expected transparent PNG");
@@ -33,7 +33,26 @@ export async function standardGeometry(bytes, target) {
   if (count < mask.length * .05 || count > mask.length * .95) throw new Error("Check garment transparency");
   const bounds = { left, top, width: right - left + 1, height: bottom - top + 1 };
   const box = { width, height };
-  return { box, bounds, placement: standardPlacement(bounds, box, target) };
+  const geometry = { box, bounds, placement: standardPlacement(bounds, box, target) };
+  if (part === "shoes") {
+    // Keep separate source rectangles so changing trousers cannot shift the feet.
+    const mid = Math.floor(width / 2);
+    const feet = [0, 1].map(() => ({ x: width, y: height, right: -1, bottom: -1 }));
+    for (let p = 0; p < mask.length; p++) {
+      if (mask[p] < 128) continue;
+      const x = p % width, y = Math.floor(p / width);
+      const foot = feet[Number(x >= mid)];
+      foot.x = Math.min(foot.x, x);
+      foot.y = Math.min(foot.y, y);
+      foot.right = Math.max(foot.right, x);
+      foot.bottom = Math.max(foot.bottom, y);
+    }
+    if (feet[1].x - feet[0].right > 1 && feet.every(f => f.right > f.x && f.bottom > f.y)) {
+      geometry.feet = feet.map(({ x, y, right, bottom }) =>
+        [x, y, right - x + 1, bottom - y + 1]);
+    }
+  }
+  return geometry;
 }
 
 export async function installCards(dataDir, manifest) {
@@ -47,7 +66,7 @@ export async function installCards(dataDir, manifest) {
     const bytes = await readFile(entry.file);
     const name = id + "-standard-" + digest(bytes).slice(0, 16) + ".png";
     const defaults = { upperbody: [200, 116, 334], wholebody_up: [200, 116, 344], lowerbody: [200, 354, 454], shoes: [200, 785, 88] };
-    const geometry = await standardGeometry(bytes, entry.target || defaults[item.part]);
+    const geometry = await standardGeometry(bytes, entry.target || defaults[item.part], item.part);
     item.standardFit = {
       ...geometry,
       image: "/api/import/library/" + name,
