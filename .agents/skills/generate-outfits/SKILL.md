@@ -7,6 +7,12 @@ description: Curate outfits from the local Wardrobe database and optionally gene
 
 Select combinations from `data/library.json`. By default, return the selected garments and a brief reason for each combination. Generate and save modeled photos only when the user asks for images.
 
+## Saved Wardrobe final
+
+For a request such as “Сгенерируй финал Wardrobe <prefix>”, the user chose one exact outfit. Resolve the unique matching folder under `data/finals/`. Read its `look.json`, corresponding library records and `mannequin.png`. Skip curation, count questions and collection replacement. Use the imagegen skill and read the personal profile. Use the saved mannequin layout as the composition reference. Prioritize the person's face and front view and the original worn garment layers from `data/imported/` referenced by `sources`. If input slots are limited, prioritize the largest or most fit-sensitive pieces and describe remaining visible details precisely.
+
+Generate one front-facing full-length 2:3 fitting portrait against a neutral warm studio backdrop. Preserve the chosen tuck, hems, wrinkles, tension, and wearer-reported fit issues. Check against the photo layers. Save the reviewed output to the same folder as `result.png` so the app can show it. Preserve prior results unless explicitly asked to replace them. Explain any differences and label it as an illustration. Do not change the library or outfits collection for this task.
+
 ## Begin with the count
 
 Ask `How many outfits would you like me to generate?` unless the user already provided a positive count. Do not choose a default silently.

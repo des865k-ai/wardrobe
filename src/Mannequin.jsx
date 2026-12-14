@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { FinalLooks } from "./FinalLooks.jsx";
 import { ArrowCounterClockwise, SlidersHorizontal } from "@phosphor-icons/react";
 import "./mannequin.css";
 
@@ -12,9 +13,13 @@ function slot(item) {
   return item.part === "wholebody_up" ? "upperbody" : item.part;
 }
 
+function positionKey(item) {
+  return item.standard ? "wardrobe-standard-" + item.layer.image : "wardrobe-position-" + item.id;
+}
+
 function placement(item, value) {
   try {
-    return JSON.parse(localStorage.getItem("wardrobe-position-" + item.id)) || value;
+    return JSON.parse(localStorage.getItem(positionKey(item))) || value;
   } catch {
     return value;
   }
@@ -23,7 +28,7 @@ function placement(item, value) {
 // Estimate lateral anchors from the opaque fabric at the cuffs or shoe
 // openings. Split a pair only if a clear gap runs through the whole image.
 function useAnchors(item, shoes) {
-  const src = item?.photoFit.image;
+  const src = item?.layer.image;
   const [result, setResult] = useState(null);
   useEffect(() => {
     if (!src) return;
@@ -55,7 +60,7 @@ function useAnchors(item, shoes) {
   return src && result?.src === src ? result : null;
 }
 
-function MannequinForm({ top, bottom, shoes }) {
+function MannequinForm({ top, bottom, shoes, standard }) {
   return (
     <g fill="url(#porcelain)">
       <defs>
@@ -65,11 +70,16 @@ function MannequinForm({ top, bottom, shoes }) {
           <stop offset="1" stopColor="#b9b1a5" />
         </linearGradient>
       </defs>
-      <path d="M171 76 Q170 109 165 120 L119 138 Q100 146 103 185 L133 282 L130 465 L270 465 L267 282 L297 185 Q300 146 281 138 L235 120 Q230 109 229 76Z" />
+      {standard
+        ? <path d="M179 79 L177 138 L143 176 L150 405 L250 405 L257 176 L223 138 L221 79Z" />
+        : <path d="M171 76 Q170 109 165 120 L119 138 Q100 146 103 185 L133 282 L130 465 L270 465 L267 282 L297 185 Q300 146 281 138 L235 120 Q230 109 229 76Z" />}
       <path d="M159 52 Q156 9 200 8 Q244 9 241 52 Q235 103 200 111 Q165 103 159 52Z" />
       {[false, true].map(mirror => (
         <g key={String(mirror)} transform={mirror ? "translate(400 0) scale(-1 1)" : undefined}>
-          {!top && <path d="M117 139 Q84 139 85 206 L71 307 L65 424 Q54 471 78 494 Q94 501 90 473 L97 451 L91 426 L111 322 L127 200Z" />}
+          {standard && (top
+            ? <path d="M90 413 L107 413 L107 433 Q116 456 111 463 L105 454 Q108 482 99 489 Q86 485 85 457 L89 436Z" />
+            : <path d="M106 199 L119 215 L111 317 L100 419 Q110 455 101 463 L96 452 Q98 484 89 489 Q74 477 76 442 L81 415 L78 307 L90 211Z" />)}
+          {!top && !standard && <path d="M117 139 Q84 139 85 206 L71 307 L65 424 Q54 471 78 494 Q94 501 90 473 L97 451 L91 426 L111 322 L127 200Z" />}
           {!bottom && <path d="M128 360 Q100 417 122 568 L118 670 Q123 750 127 810 L148 810 L165 671 L183 550 L200 457 L201 360Z" />}
           {!shoes && <path d="M127 798 L147 798 Q158 838 145 855 Q99 883 80 863 Q75 852 127 798Z" />}
         </g>
@@ -79,7 +89,12 @@ function MannequinForm({ top, bottom, shoes }) {
 }
 
 export function Mannequin({ items, initialId }) {
-  const eligible = items.filter(item => item.photoFit);
+  const svg = useRef(null);
+  const [originals, setOriginals] = useState(false);
+  const eligible = items.filter(item => item.photoFit).map(item => {
+    const standard = !originals && Boolean(item.standardFit);
+    return { ...item, standard, layer: standard ? item.standardFit : item.photoFit };
+  });
   const [choices, setChoices] = useState(() => Object.fromEntries(groups.map(group => {
     const match = eligible.find(item => slot(item) === group.key && (initialId ? item.id === initialId : !item.fitConcern));
     return [group.key, match?.id];
@@ -90,30 +105,31 @@ export function Mannequin({ items, initialId }) {
   const cuffs = useAnchors(selected[1], false);
   const openings = useAnchors(selected[2], true);
   const defaultPosition = i => {
-    const fit = selected[i].photoFit;
+    const fit = selected[i].layer;
+    if (selected[i].standard) return fit.placement;
     // A shoe pair from a different pose has no common frame with the pants.
     if (i === 2 && fit.source !== selected[1]?.photoFit.source) return groups[i].placement;
     return fit.placement || groups[i].placement;
   };
-  const position = i => positions[selected[i].id] || placement(selected[i], defaultPosition(i));
-  const widthOf = i => position(i)[2] * selected[i].photoFit.box.width / selected[i].photoFit.box.height;
+  const position = i => positions[positionKey(selected[i])] || placement(selected[i], defaultPosition(i));
+  const widthOf = i => position(i)[2] * selected[i].layer.box.width / selected[i].layer.box.height;
   const move = (i, value) => {
-    const id = selected[i].id;
-    setPositions(prev => ({ ...prev, [id]: value }));
-    localStorage.setItem("wardrobe-position-" + id, JSON.stringify(value));
+    const key = positionKey(selected[i]);
+    setPositions(prev => ({ ...prev, [key]: value }));
+    localStorage.setItem(key, JSON.stringify(value));
   };
   return (
     <section className="fitting" aria-label="Коллаж из фотографий">
       <div className="fit-stage">
-        <svg viewBox="0 0 400 900" role="img" aria-label="Манекен с выбранными вещами">
+        <svg ref={svg} viewBox="0 0 400 900" role="img" aria-label="Манекен с выбранными вещами">
           <ellipse cx="200" cy="872" rx="136" ry="13" fill="#4d4535" opacity=".09" />
-          <MannequinForm top={selected[0] && !selected[0].tags?.some(tag => /короткий рукав|short sleeve/iu.test(tag))} bottom={selected[1]} shoes={selected[2]} />
+          <MannequinForm standard={selected[0]?.standard} top={selected[0] && !selected[0].tags?.some(tag => /короткий рукав|short sleeve/iu.test(tag))} bottom={selected[1]} shoes={selected[2]} />
           {[2, 1, 0].map(i => {
             if (!selected[i]) return null;
-            const { image, source } = selected[i].photoFit;
+            const { image, source } = selected[i].layer;
             const [center, y, height] = position(i);
             const width = widthOf(i);
-            if (i === 2 && cuffs && openings && source !== selected[1].photoFit.source) {
+            if (i === 2 && cuffs && openings && source !== selected[1].layer.source) {
               return openings.centers.map((anchor, side) => {
                 const target = position(1)[0] + (cuffs.centers[side] - .5) * widthOf(1);
                 const split = openings.gap * width;
@@ -132,7 +148,17 @@ export function Mannequin({ items, initialId }) {
       </div>
       <div className="fit-layers">
         <h2>Собрать комплект</h2>
-        <p>Коллаж из фотографий. Складки и длина видны как на снимке. Масштаб и стыки приблизительные, закрытые участки пропущены.</p>
+        {eligible.some(item => item.standardFit) && <div className="fit-switch fit-mode">
+          <button aria-pressed={!originals} onClick={() => setOriginals(false)}>Единый ракурс</button>
+          <button aria-pressed={originals} onClick={() => setOriginals(true)}>Фото</button>
+        </div>}
+        <p>{selected.some(item => item?.standard)
+          ? "ИИ выровнял ракурс и восстановил скрытые участки. Проверьте посадку в режиме «Фото»."
+          : "Вырезки из оригиналов. Масштаб и стыки приблизительные."}</p>
+        <FinalLooks selected={selected} svg={svg} onRestore={ids => {
+          setChoices(Object.fromEntries(groups.map(group => [group.key, eligible.find(item => slot(item) === group.key && ids.includes(item.id))?.id])));
+          setEditing(null);
+        }} />
         {groups.map((group, i) => {
           const options = eligible.filter(item => slot(item) === group.key);
           if (!options.length) return null;
@@ -149,7 +175,7 @@ export function Mannequin({ items, initialId }) {
                 {options.map(item => (
                   <button key={item.id} aria-label={item.name} className={item.fitConcern ? "has-concern" : ""} title={item.name} aria-pressed={chosen === item}
                     onClick={() => setChoices(prev => ({ ...prev, [group.key]: chosen === item ? null : item.id }))}>
-                    <img src={item.photoFit.image} alt="" />
+                    <img src={item.layer.image} alt="" />
                   </button>
                 ))}
               </div>

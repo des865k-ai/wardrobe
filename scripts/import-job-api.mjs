@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 
 import path from "node:path";
 import sharp from "sharp";
 import { digest, modelFile, photoLayers } from "./photo-fit.mjs";
+import { finalInputs, listLooks, saveLook, selectLayers } from "./final-looks.mjs";
 import { loadModelProfile } from "./model-profile.mjs";
 
 const API_ROOT = "/api/import/jobs";
@@ -551,6 +552,39 @@ export function wardrobeImportApi(options = {}) {
       if (url.pathname === "/api/import/config" && req.method === "GET") {
         return json(res, 200, await setupStatus());
       }
+      const { dataDir } = profilePaths;
+      if (url.pathname === "/api/import/finals") {
+        if (req.method === "GET") return json(res, 200, await listLooks(dataDir));
+        if (req.method === "POST") {
+          const input = await body(req, 8 * 1024 * 1024);
+          const layers = selectLayers(input.garmentIds, await loadImported());
+          if (!["codex", "studio"].includes(input.mode)) return json(res, 400, { error: "Выберите режим." });
+          const studio = input.mode === "studio";
+          if (studio && !(await setupStatus()).studioReady) return json(res, 503, { error: "Для прямой генерации нужны ключ API и профиль." });
+          const look = await saveLook(dataDir, layers, decodeImage(input).data, input.mode);
+          if (studio) {
+            try {
+              const inputs = await finalInputs(await loadModelProfile(profilePaths), dataDir, layers, look.image);
+              const result = await openAIEdit({
+                ...inputs, key: setting("OPENAI_API_KEY"), baseUrl: apiBaseUrl(),
+                model: setting("OPENAI_MODELED_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")),
+                quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1024x1536",
+              });
+              await writeFile(path.join(look.dir, "result.png"), await normalizeImage(result));
+            } catch {
+              return json(res, 502, { error: "Генерация не удалась. Комплект сохранён для Codex." });
+            }
+          }
+          return json(res, 201, { id: look.id });
+        }
+      }
+      const render = url.pathname.match(/^\/api\/import\/finals\/([a-f0-9-]{36})\/(result|mannequin)\.png$/i);
+      if (render && req.method === "GET") {
+        const data = await readFile(path.join(dataDir, "finals", render[1], render[2] + ".png"));
+        res.setHeader("Content-Type", "image/png");
+        res.setHeader("Cache-Control", "private, no-store");
+        return res.end(data);
+      }
       const concern = url.pathname.match(/^\/api\/import\/wardrobe\/(import-[a-f0-9-]{36})\/fit-concern$/i);
       if (concern && req.method === "PATCH") {
         const { fitConcern } = await body(req, 1024);
@@ -566,13 +600,16 @@ export function wardrobeImportApi(options = {}) {
       if (wardrobeDeleteMatch && req.method === "DELETE") {
         const id = wardrobeDeleteMatch[1];
         const records = await loadImported();
-        const fitName = path.basename(records.find(record => record.id === id)?.photoFit?.image || "");
+        const existing = records.find(record => record.id === id);
+        const fitName = path.basename(existing?.photoFit?.image || "");
+        const standardName = path.basename(existing?.standardFit?.image || "");
         const next = records.filter((record) => record.id !== id);
         if (next.length === records.length) return json(res, 404, { error: "Imported wardrobe item not found" });
         await atomicJson(importedFile, next);
         await Promise.all([
           rm(path.join(libraryAssetDir, `${id}-garment.png`), { force: true }),
           rm(path.join(libraryAssetDir, `${id}-modeled.png`), { force: true }),
+          ...(standardName.startsWith(id + "-standard-") ? [rm(path.join(libraryAssetDir, standardName), { force: true })] : []),
           ...(fitName.startsWith(id + "-fit-") ? [rm(path.join(libraryAssetDir, fitName), { force: true })] : []),
         ]);
         return json(res, 200, { deleted: true, id });

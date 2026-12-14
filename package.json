@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "npm test && npm run build",
+    "fit:cards": "node scripts/standard-cards.mjs",
     "fit:setup": "node scripts/setup-fit.mjs",
     "fit:build": "node scripts/build-fit.mjs",
     "test": "node --test"

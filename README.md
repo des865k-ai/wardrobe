@@ -26,6 +26,14 @@ npm run fit:setup
 npm run dev
 ```
 
+### Front-view cards and final looks
+
+Each garment can have a photographed layer (`photoFit`) and a generated full front view (`standardFit`). **Единый ракурс** uses standardized cards when available. **Фото** shows only the original masks. Compare fit there because image generation can alter wrinkles and hidden details. Positions are saved separately for each mode.
+
+New browser imports start with local masks. To prepare complete cards in Codex, supply the original mask and the same empty front-facing mannequin as pose reference. Request one transparent PNG per garment, with restored occlusions, a level camera, natural volume, arms down and no visible body. Review before installing. In a private JSON file map each library ID to `{"file":"path/to/card.png","target":[200,354,454]}`. Optional target entries specify the center X, top and height of the visible garment on the 400 × 900 stage. Run `npm run fit:cards -- path/to/cards.json`. The installer accounts for transparent margins and preserves the original masks and IDs.
+
+After choosing a top and bottom, optionally add shoes. **Сохранить для Codex** stores a snapshot and the selected source filenames under `data/finals/<id>/`. Use the displayed request in the project chat. This local action does not start a background job. The first generated `result.png` in that folder appears under **Финалы** when refreshed. Anyone with access to the shared app can see these portraits. **Создать через API** is available only with an API key and a personal reference. It sends the layout, profile and original photo layers in one image edit.
+
 ### Photo cards and mannequin
 
 The default browser import runs on the local CPU. Setup downloads the [SegFormer clothes ONNX model](https://huggingface.co/Xenova/segformer_b2_clothes) once (110 MB) and verifies its SHA-256. No API key or personal profile is required. Upload an upright photo of one person in JPG, WebP or PNG. Check each detected layer before approving. The three groups are upper clothing, bottoms and shoes. Layered items can merge and skin, props or background may be misclassified. Use another view if the crop is incomplete. Approving archives the original under `data/sources/browser/`.

@@ -191,6 +191,10 @@ Restart the dev server only if the running app does not pick up the database cha
 
 For cutout-only delivery, create the requested new child folder under the repository root and copy only accepted PNGs into it. Do not write the database.
 
+## Standard mannequin cards
+
+For the standardized Wardrobe workflow, keep the verified photographic layer and its ID as the source of fit evidence. For new imports requesting complete cards or updates to existing mannequin cards, use the imagegen skill and the instructions in README under “Front-view cards and final looks”. Use the same empty `data/standard-form.png` or the front view of the empty site mannequin as the pose reference. Generate one complete transparent front-facing garment per item from its photo mask. Repair gaps caused by phones, hands, and cropping. Preserve creasing, pulling, fabric and visible construction. Install with `npm run fit:cards -- path/to/cards.json` and verify shoulder, waist, cuff and ankle alignment in the browser. Do not replace `photoFit` with a generated image.
+
 ## Finish
 
 Return the imported count, skipped/held items, absolute database path, and gallery verification result. For any requested generated views, label them as illustrations and never use them to judge fit. Display up to 12 final cutouts in chat. Mention any unrecoverable fragments briefly.

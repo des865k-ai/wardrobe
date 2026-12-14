@@ -168,7 +168,7 @@ function GalleryItem({ item, selected, onOpen }) {
     >
       {item.fitConcern && <span className="fit-flag">Плохая посадка</span>}
       <OptimizedImage
-        src={item.photoFit?.image || item.thumbnail || item.image}
+        src={item.standardFit?.image || item.photoFit?.image || item.thumbnail || item.image}
         alt=""
         sizes="(max-width: 520px) calc(50vw - 16px), (max-width: 860px) calc(33vw - 18px), 180px"
         breakpoints={[120, 180, 240, 320, 480]}
@@ -353,9 +353,9 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
   const [shaking, setShaking] = useState(false);
   const [closeBlocked, setCloseBlocked] = useState(false);
   const type = TYPE_MAP[item.part]?.singular || "Wardrobe item";
-  const [catalog, setCatalog] = useState(false);
+  const [catalog, setCatalog] = useState(Boolean(item.standardFit));
   const photo = item.photoFit && !catalog;
-  const hasModeledImage = Boolean(item.modeledImage && !photo);
+  const hasModeledImage = Boolean(item.modeledImage && !photo && !item.standardFit);
   const pieceRotation = useMemo(() => {
     const hash = [...item.id].reduce((total, character) => total + character.charCodeAt(0), 0);
     return `${(hash % 9) - 4}deg`;
@@ -479,7 +479,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
     >
       <OptimizedImage
         ref={imageRef}
-        src={photo ? item.photoFit.image : item.image}
+        src={photo ? item.photoFit.image : item.standardFit?.image || item.image}
         alt={`Selected ${type.toLowerCase()}`}
         sizes="(max-width: 520px) 40vw, 300px"
         breakpoints={[160, 240, 320, 480, 640]}
@@ -529,12 +529,12 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
       )}
 
       {item.photoFit && <div className="fit-actions">
-        {item.photoFit.image !== item.image && <button onClick={() => { setSampling(null); setCatalog(!catalog); }}>
-          {catalog ? "Вернуть фото" : "Иллюстрация"}
+        {(item.standardFit || item.photoFit.image !== item.image) && <button onClick={() => { setSampling(null); setCatalog(!catalog); }}>
+          {catalog ? "Исходное фото" : item.standardFit ? "Для манекена" : "Иллюстрация"}
         </button>}
         <button onClick={() => isDirty ? nudgeUnsaved() : onTry(item.id)}>На манекен</button>
-        {photo && <a href={item.photoFit.image} target="_blank" rel="noreferrer">Увеличить</a>}
-        <p>{photo ? "Вырезка с фото. Закрытые участки не дорисованы." : "Иллюстрация ИИ. Посадка может отличаться."}</p>
+        <a href={photo ? item.photoFit.image : item.standardFit?.image || item.image} target="_blank" rel="noreferrer">Увеличить</a>
+        <p>{photo ? "Вырезка с фото. Закрытые участки не дорисованы." : item.standardFit ? "ИИ восстановил скрытые участки и выровнял ракурс. Сверяйте посадку с фото." : "Иллюстрация ИИ. Посадка может отличаться."}</p>
       </div>}
       <div className="viewer-details editing">
         <ItemEditor

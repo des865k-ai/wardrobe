@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
+import sharp from "sharp";
+import { standardGeometry } from "../scripts/standard-cards.mjs";
+import { finalInputs } from "../scripts/final-looks.mjs";
 import path from "node:path";
 import { alignFrame, maskedPhoto, modelFile } from "../scripts/photo-fit.mjs";
 import { wardrobeImportApi } from "../scripts/import-job-api.mjs";
@@ -76,4 +79,44 @@ test("local photo review, archive, fit feedback and deletion", { skip: !process.
   assert.equal((await request(route, "DELETE")).status, 200);
   assert.deepEqual(await (await request("wardrobe")).json(), []);
   assert.deepEqual(await readdir(path.join(root, "imported")), []);
+});
+
+test("standard placement removes transparent padding without distorting proportions", async () => {
+  const bytes = await sharp({ create: { width: 40, height: 80, channels: 4, background: "navy" } })
+    .extend({ left: 20, right: 40, top: 10, bottom: 30, background: "#00000000" }).png().toBuffer();
+  const { placement, bounds } = await standardGeometry(bytes, [200, 350, 400]);
+  assert.deepEqual(bounds, { left: 20, top: 10, width: 40, height: 80 });
+  assert.deepEqual(placement, [250, 300, 600]);
+  await assert.rejects(standardGeometry(await sharp(bytes).flatten().png().toBuffer(), [0,0,10]), /transparent/);
+});
+
+test("finals accept a complete outfit, save the layout locally and expose only the two images", async t => {
+  const { request, root } = await fixture(t);
+  const layers = ["upperbody", "lowerbody", "shoes"].map(part => ({
+    part, name: part, id: part, photoFit: { image: "/api/import/library/" + part + ".png" },
+    standardFit: { image: "/api/import/library/illustration.png" },
+  }));
+  await writeFile(path.join(root, "library.json"), JSON.stringify(layers));
+  const png = await sharp({ create: { width: 24, height: 36, channels: 3, background: "white" } }).png().toBuffer();
+  const input = { mode: "codex", garmentIds: layers.map(item => item.id), imageBase64: png.toString("base64") };
+  for (const ids of [[], ["upperbody"], ["upperbody", "upperbody"], ["upperbody", "lowerbody", "unknown"]]) {
+    assert.equal((await request("finals", "POST", { ...input, garmentIds: ids })).status, 400);
+  }
+  assert.equal((await request("finals", "POST", { ...input, mode: "studio" })).status, 503);
+  const saved = await request("finals", "POST", input);
+  assert.equal(saved.status, 201);
+  const { id } = await saved.json();
+  const [look] = await (await request("finals")).json();
+  assert.equal(look.result, null);
+  assert.equal(look.id, id);
+  assert.equal((await request("finals/" + id + "/look.json")).status, 404);
+  assert.equal((await request("finals/" + id + "/mannequin.png")).status, 200);
+  await writeFile(path.join(root, "finals", id, "result.png"), png);
+  const [complete] = await (await request("finals")).json();
+  assert.ok(complete.result.endsWith("/result.png"));
+  assert.equal((await request("finals/" + id + "/result.png")).status, 200);
+  for (const layer of layers) await writeFile(path.join(root, "imported", layer.id + ".png"), layer.id);
+  const built = await finalInputs({ references: [], prompt: "profile" }, root, layers, png);
+  assert.deepEqual(built.images.map(file => file.name), ["mannequin.png", "upperbody.png", "lowerbody.png", "shoes.png"]);
+  assert.deepEqual(built.images.slice(1).map(file => file.data.toString()), input.garmentIds);
 });

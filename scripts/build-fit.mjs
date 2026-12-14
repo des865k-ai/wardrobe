@@ -50,6 +50,7 @@ for (const [ref, batch] of batches) {
     }
     const filename = manifest ? `${item.slug}.png` : `${item.id}-fit-${digest(layer.bytes).slice(0, 16)}.png`;
     await writeFile(path.join(output, filename), layer.bytes);
+    if (!manifest && item.standardFit?.source !== `/api/import/library/${filename}`) delete item.standardFit;
     item.photoFit = {
       ...(manifest ? { hash: digest(layer.bytes) } : { image: `/api/import/library/${filename}` }),
       source: ref,
