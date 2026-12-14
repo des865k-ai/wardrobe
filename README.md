@@ -26,11 +26,15 @@ npm run fit:setup
 npm run dev
 ```
 
+### Photo fitting
+
+The **Примерка** view can use an approved front-facing 1024 × 1536 profile photo as the base. Store its SHA-256 hex digest in `data/model-references/fitting-front.sha256` to enable this for `front.png`. Everyone with site access can then see the front photo. A missing or mismatched digest uses the schematic mannequin. Side and back images guide generation only. Frontal garment overlays approximate the pose. The **Фото** switch preserves the original masks.
+
 ### Front-view cards and final looks
 
 Each garment can have a photographed layer (`photoFit`) and a generated full front view (`standardFit`). **Единый ракурс** uses standardized cards when available. **Фото** shows only the original masks. Compare fit there because image generation can alter wrinkles and hidden details. Positions are saved separately for each mode.
 
-New browser imports start with local masks. To prepare complete cards in Codex, supply the original mask and the same empty front-facing mannequin as pose reference. Request one transparent PNG per garment, with restored occlusions, a level camera, natural volume, arms down and no visible body. Review before installing. In a private JSON file map each library ID to `{"file":"path/to/card.png","target":[200,354,454]}`. Optional target entries specify the center X, top and height of the visible garment on the 400 × 900 stage. Run `npm run fit:cards -- path/to/cards.json`. The installer accounts for transparent margins and preserves the original masks and IDs.
+New browser imports start with local masks. To prepare complete cards in Codex, supply the original mask and the active front view as pose reference. Request one transparent PNG per garment, with restored occlusions, a level camera, natural volume, arms down and no visible body. Review before installing. In a private JSON file map each library ID to `{"file":"path/to/card.png","target":[200,354,454]}`. Optional target entries specify the center X, top and height of the visible garment on the 400 × 900 stage. Run `npm run fit:cards -- path/to/cards.json`. The installer accounts for transparent margins and preserves the original masks and IDs.
 
 After choosing a top and bottom, optionally add shoes. **Сохранить для Codex** stores a snapshot and the selected source filenames under `data/finals/<id>/`. Use the displayed request in the project chat. This local action does not start a background job. The first generated `result.png` in that folder appears under **Финалы** when refreshed. Anyone with access to the shared app can see these portraits. **Создать через API** is available only with an API key and a personal reference. It sends the layout, profile and original photo layers in one image edit.
 

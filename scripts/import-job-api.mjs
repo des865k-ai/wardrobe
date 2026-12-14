@@ -355,6 +355,18 @@ export function wardrobeImportApi(options = {}) {
   const setting = (name, fallback = "") => options.env?.[name] || process.env[name] || fallback;
   const apiBaseUrl = () => setting("OPENAI_API_BASE_URL", "https://api.openai.com/v1").replace(/\/$/, "");
 
+  async function fittingFront() {
+    const dir = path.join(profilePaths.dataDir, "model-references");
+    try {
+      const approved = await readFile(path.join(dir, "fitting-front.sha256"), "utf8");
+      const photo = await readFile(path.join(dir, "front.png"));
+      return digest(photo) === approved.trim() ? photo : null;
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
   async function setupStatus() {
     const hasApiKey = Boolean(setting("OPENAI_API_KEY").trim());
     let referenceCount = 0;
@@ -369,6 +381,7 @@ export function wardrobeImportApi(options = {}) {
     return {
       ready: localReady || (hasApiKey && referenceCount > 0),
       localReady,
+      fittingFront: Boolean(await fittingFront()),
       studioReady: hasApiKey && referenceCount > 0,
       hasApiKey,
       hasModelReference: referenceCount > 0,
@@ -551,6 +564,13 @@ export function wardrobeImportApi(options = {}) {
       }
       if (url.pathname === "/api/import/config" && req.method === "GET") {
         return json(res, 200, await setupStatus());
+      }
+      if (url.pathname === "/api/import/fitting-front" && req.method === "GET") {
+        const photo = await fittingFront();
+        if (!photo) return json(res, 404, { error: "No fitting photo" });
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("Content-Type", "image/png");
+        return res.end(photo);
       }
       const { dataDir } = profilePaths;
       if (url.pathname === "/api/import/finals") {

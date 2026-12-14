@@ -118,3 +118,4 @@
   .look-result { height: 43dvh; }
   .final-actions button, .final-actions a { padding: 10px 9px; }
 }
+.fit-stage.portrait-stage { background: transparent; padding: 0; }

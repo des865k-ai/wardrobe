@@ -64,7 +64,7 @@ export async function finalInputs(profile, dataDir, layers, image) {
   images.push({ data: image, name: "mannequin.png" });
   const prompt = [
     profile.prompt,
-    `Image ${images.length} is a layout guide for the final outfit, including placement, layering, and hem lengths. Replace the mannequin with the fully dressed reference person.`,
+    `Image ${images.length} is a layout guide for the final outfit, including placement, layering, and hem lengths. Show the fully dressed reference person in this pose. Use the front reference for identity and keep the natural proportions.`,
     "Use the following original garment photos as the authority for material, color, details and actual fit. Missing pixels are occlusions. Complete just the missing areas.",
   ];
   for (const layer of layers) {

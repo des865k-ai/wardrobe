@@ -120,3 +120,18 @@ test("finals accept a complete outfit, save the layout locally and expose only t
   assert.deepEqual(built.images.map(file => file.name), ["mannequin.png", "upperbody.png", "lowerbody.png", "shoes.png"]);
   assert.deepEqual(built.images.slice(1).map(file => file.data.toString()), input.garmentIds);
 });
+
+test("only a matching front profile is served as the fitting base", async t => {
+  const { request, root } = await fixture(t);
+  const folder = path.join(root, "model-references");
+  await mkdir(folder);
+  const image = await sharp({ create: { width: 2, height: 3, channels: 3, background: "grey" } }).png().toBuffer();
+  await writeFile(path.join(folder, "front.png"), image);
+  assert.equal((await request("fitting-front")).status, 404);
+  const { digest } = await import("../scripts/photo-fit.mjs");
+  await writeFile(path.join(folder, "fitting-front.sha256"), digest(image));
+  assert.deepEqual(Buffer.from(await (await request("fitting-front")).arrayBuffer()), image);
+  assert.equal((await request("fitting-side")).status, 404);
+  await writeFile(path.join(folder, "front.png"), "changed");
+  assert.equal((await request("fitting-front")).status, 404);
+});

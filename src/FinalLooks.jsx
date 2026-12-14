@@ -87,7 +87,7 @@ export function FinalLooks({ selected, svg, onRestore }) {
         {!!looks.length && <button onClick={() => { setCurrentId(looks[0].id); setCompare(false); }}>Финалы · {looks.length}</button>}
       </div>
       <p>{!complete ? "Выберите верх и низ для финального образа." : "Сохраните комплект и попросите Codex сделать финал в чате."}
-        {studio && " Прямая генерация через API отправит фото профиля, манекен и вырезки в OpenAI."}</p>
+        {studio && " Прямая генерация через API отправит фото профиля, примерку и вырезки в OpenAI."}</p>
       {error && <p role="alert">{error}</p>}
       {active && (
         <dialog className="look-dialog" ref={node => { if (node && !node.open) node.showModal(); }}
@@ -102,7 +102,7 @@ export function FinalLooks({ selected, svg, onRestore }) {
             <p>{active.result ? "Иллюстрация ИИ. Сверяйте посадку с исходными фото." :
               `Напишите в чате проекта «Сгенерируй финал Wardrobe ${active.id.slice(0, 8)}».`}</p>
             <div className="final-actions">
-              {active.result ? <button onClick={() => setCompare(!compare)}>{compare ? "К финалу" : "Сравнить с манекеном"}</button> :
+              {active.result ? <button onClick={() => setCompare(!compare)}>{compare ? "К финалу" : "Сравнить с примеркой"}</button> :
                 <button onClick={() => refresh().catch(e => setError(e.message))}>Обновить</button>}
               <button onClick={() => { onRestore(active.garmentIds); setCurrentId(null); }}>Выбрать вещи</button>
               {active.result && <a download="wardrobe.png" href={active.result}>Скачать</a>}

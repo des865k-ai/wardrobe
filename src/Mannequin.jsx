@@ -14,6 +14,7 @@ function slot(item) {
 }
 
 function positionKey(item) {
+  if (item.portrait) return "wardrobe-portrait-" + item.layer.image;
   return item.standard ? "wardrobe-standard-" + item.layer.image : "wardrobe-position-" + item.id;
 }
 
@@ -90,10 +91,14 @@ function MannequinForm({ top, bottom, shoes, standard }) {
 
 export function Mannequin({ items, initialId }) {
   const svg = useRef(null);
+  const [portrait, setPortrait] = useState(false);
+  useEffect(() => {
+    fetch("/api/import/config").then(r => r.json()).then(config => setPortrait(config.fittingFront)).catch(() => {});
+  }, []);
   const [originals, setOriginals] = useState(false);
   const eligible = items.filter(item => item.photoFit).map(item => {
     const standard = !originals && Boolean(item.standardFit);
-    return { ...item, standard, layer: standard ? item.standardFit : item.photoFit };
+    return { ...item, portrait: portrait && !originals, standard, layer: standard ? item.standardFit : item.photoFit };
   });
   const [choices, setChoices] = useState(() => Object.fromEntries(groups.map(group => {
     const match = eligible.find(item => slot(item) === group.key && (initialId ? item.id === initialId : !item.fitConcern));
@@ -106,13 +111,29 @@ export function Mannequin({ items, initialId }) {
   const openings = useAnchors(selected[2], true);
   const defaultPosition = i => {
     const fit = selected[i].layer;
+    if (selected[i].portrait) {
+      const [x, y, h] = fit.placement || groups[i].placement;
+      if (i === 0) {
+        const offset = /рубашк|\bshirt\b/iu.test(selected[i].name) ? 18 : 31;
+        return [x - 3, y + offset, Math.round(h * 1.035)];
+      }
+      if (i === 1) return [x - 3, y + 43, h];
+      return [200, 797, 102];
+    }
     if (selected[i].standard) return fit.placement;
     // A shoe pair from a different pose has no common frame with the pants.
     if (i === 2 && fit.source !== selected[1]?.photoFit.source) return groups[i].placement;
     return fit.placement || groups[i].placement;
   };
   const position = i => positions[positionKey(selected[i])] || placement(selected[i], defaultPosition(i));
-  const widthOf = i => position(i)[2] * selected[i].layer.box.width / selected[i].layer.box.height;
+  const widthOf = i => {
+    const { layer, portrait, standard } = selected[i];
+    const width = position(i)[2] * layer.box.width / layer.box.height;
+    if (!portrait || !standard || i === 2) return width;
+    // Match the photographed wrist span and hip width, accounting for PNG padding.
+    const span = i === 1 ? 186 : 277;
+    return span * layer.box.width / layer.bounds.width * position(i)[2] / defaultPosition(i)[2];
+  };
   const move = (i, value) => {
     const key = positionKey(selected[i]);
     setPositions(prev => ({ ...prev, [key]: value }));
@@ -120,10 +141,14 @@ export function Mannequin({ items, initialId }) {
   };
   return (
     <section className="fitting" aria-label="Коллаж из фотографий">
-      <div className="fit-stage">
-        <svg ref={svg} viewBox="0 0 400 900" role="img" aria-label="Манекен с выбранными вещами">
+      <div className={portrait && !originals ? "fit-stage portrait-stage" : "fit-stage"}>
+        <svg ref={svg} viewBox="0 0 400 900" role="img" aria-label="Примерка выбранных вещей">
+          {portrait && !originals ? (
+            <image href="/api/import/fitting-front" x="-100" width="600" height="900" onError={() => setPortrait(false)} />
+          ) : <>
           <ellipse cx="200" cy="872" rx="136" ry="13" fill="#4d4535" opacity=".09" />
           <MannequinForm standard={selected[0]?.standard} top={selected[0] && !selected[0].tags?.some(tag => /короткий рукав|short sleeve/iu.test(tag))} bottom={selected[1]} shoes={selected[2]} />
+          </>}
           {[2, 1, 0].map(i => {
             if (!selected[i]) return null;
             const { image, source } = selected[i].layer;
@@ -142,14 +167,14 @@ export function Mannequin({ items, initialId }) {
                 );
               });
             }
-            return <image key={image} href={image} x={center - width / 2} y={y} width={width} height={height} />;
+            return <image key={image} preserveAspectRatio="none" href={image} x={center - width / 2} y={y} width={width} height={height} />;
           })}
         </svg>
       </div>
       <div className="fit-layers">
         <h2>Собрать комплект</h2>
-        {eligible.some(item => item.standardFit) && <div className="fit-switch fit-mode">
-          <button aria-pressed={!originals} onClick={() => setOriginals(false)}>Единый ракурс</button>
+        {(portrait || eligible.some(item => item.standardFit)) && <div className="fit-switch fit-mode">
+          <button aria-pressed={!originals} onClick={() => setOriginals(false)}>{portrait ? "На модели" : "Единый ракурс"}</button>
           <button aria-pressed={originals} onClick={() => setOriginals(true)}>Фото</button>
         </div>}
         <p>{selected.some(item => item?.standard)

@@ -530,9 +530,9 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
 
       {item.photoFit && <div className="fit-actions">
         {(item.standardFit || item.photoFit.image !== item.image) && <button onClick={() => { setSampling(null); setCatalog(!catalog); }}>
-          {catalog ? "Исходное фото" : item.standardFit ? "Для манекена" : "Иллюстрация"}
+          {catalog ? "Исходное фото" : item.standardFit ? "Для примерки" : "Иллюстрация"}
         </button>}
-        <button onClick={() => isDirty ? nudgeUnsaved() : onTry(item.id)}>На манекен</button>
+        <button onClick={() => isDirty ? nudgeUnsaved() : onTry(item.id)}>Примерить</button>
         <a href={photo ? item.photoFit.image : item.standardFit?.image || item.image} target="_blank" rel="noreferrer">Увеличить</a>
         <p>{photo ? "Вырезка с фото. Закрытые участки не дорисованы." : item.standardFit ? "ИИ восстановил скрытые участки и выровнял ракурс. Сверяйте посадку с фото." : "Иллюстрация ИИ. Посадка может отличаться."}</p>
       </div>}
@@ -648,7 +648,7 @@ export function App() {
             <p className="piece-count">Wardrobe · {items.length}</p>
             {canTry && <div className="fit-switch">
               <button aria-pressed={!fitting} onClick={() => setFitting(false)}>Вещи</button>
-              <button aria-pressed={fitting} onClick={() => { setInitialId(null); setFitting(true); }}>Манекен</button>
+              <button aria-pressed={fitting} onClick={() => { setInitialId(null); setFitting(true); }}>Примерка</button>
             </div>}
           </div>
           {!fitting && <nav className="category-nav" aria-label="Filter wardrobe by item type">
