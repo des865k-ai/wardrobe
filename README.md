@@ -97,6 +97,8 @@ The profile folder and measurements follow `WARDROBE_DATA_DIR`. Refresh the brow
 
 ## Import with Codex
 
+For this wardrobe, Codex studio cards are the default when adding clothes: use the built-in image generation tool, the original worn photograph and the active front profile. No separate API key is required. Compare each transparent, front-facing generated card with the original and preserve its observed fit; install it as `standardFit` while retaining the photo layer. Generation is initiated in the Codex chat, not automatically by the web app. The web app’s local importer only creates photo masks. Keep personal references and source photos outside the project, using `WARDROBE_DATA_DIR` for private data.
+
 The bundled Codex skills import clothes from photos and select complete outfits from your catalog. Ask for modeled photos when you want visualizations.
 
 ```text
