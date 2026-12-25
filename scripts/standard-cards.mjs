@@ -84,7 +84,12 @@ export async function installCards(dataDir, manifest) {
       source: item.photoFit.image,
     };
     if (item.part === "lowerbody" && geometry.bounds.height > geometry.bounds.width * 1.6 && approved && calibration.front === approved) {
-      const fitted = await portraitTrousers(bytes, geometry.bounds, calibration, calibration.items?.[id]);
+      const settings = calibration.items?.[id] || {};
+      const fitted = settings.preserveSilhouette
+        ? { bytes, box: geometry.box, placement: standardPlacement(geometry.bounds, geometry.box,
+            [calibration.center, settings.waist ?? calibration.waist,
+              (settings.hem ?? calibration.hem) - (settings.waist ?? calibration.waist)]) }
+        : await portraitTrousers(bytes, geometry.bounds, calibration, settings);
       if (fitted) {
         const portraitName = id + "-portrait-" + digest(fitted.bytes).slice(0, 16) + ".png";
         item.standardFit.portrait = { front: approved, image: "/api/import/library/" + portraitName,
