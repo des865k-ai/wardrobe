@@ -125,11 +125,11 @@ export function buildGarmentPrompt(metadata = {}, chromaKey = "#00ff00") {
   return `Use case: background-extraction
 Asset type: ecommerce catalog product cutout source
 
-Input image: The reference photograph shows the exact garment, either by itself or worn by a person. Use it only to identify and reconstruct the garment.
+Input images: Image 1 is the original garment photograph and is the primary evidence for construction and, when worn, actual fit. The following image roles identify the pose reference and detail crop, if present. Use the pose reference for camera angle, posture and proportions only, not its clothing.
 
-Primary request: Reconstruct ONLY the complete ${name} (${category}) as a clean, front-facing ecommerce catalog product photograph. If a wearer is present, remove them. Remove every other garment, object, and background element. Show the complete item naturally arranged and symmetrical, with no person, body, mannequin, or hanger visible.
+Primary request: Reconstruct ONLY the complete ${name} (${category}) as a clean, front-facing ecommerce catalog product photograph. If a wearer is present, remove them. Remove every other garment, object, and background element. Show the complete item as worn on the reference body in its frontal pose, with no person, body, mannequin, or hanger visible. Correct camera angle and pose without imposing symmetry on real garment details.
 
-${fitDirection(metadata)} For an unworn source use the reference pose when supplied. Only the item should be visible, as on an invisible mannequin.
+${fitDirection(metadata)} For a worn source, use the photographed wearer as evidence: retain the observed rise, waistband position, ease and tension at waist, hips, crotch and thighs, leg width and length, knee and ankle folds, hem height, and any visible asymmetry or fit problem. Transfer that fit onto the reference body without slimming, stretching, tailoring or idealizing the person or garment. Account for pose and camera differences; infer only what the source cannot reveal and do not present inferred details as certain. For an unworn source, infer natural worn volume from the reference pose. Only the item should be visible, as on an invisible mannequin.
 
 Garment fidelity: Preserve the reference garment's exact primary color ${primary}${secondary}, material and texture, silhouette, neckline, sleeves, fastenings, pattern, and distinctive details (${details}). Preserve any clearly legible existing graphic or logo exactly, but do not invent or reinterpret uncertain logos, text, pockets, seams, hardware, colors, or decoration.
 
@@ -506,17 +506,19 @@ export function wardrobeImportApi(options = {}) {
         if (!key) throw new Error("OPENAI_API_KEY is not configured");
         let bytes;
         if (stageName === "garment") {
-          const sourceFile = current.internal.cropFile || current.internal.originalFile;
+          const sourceFile = current.internal.originalFile;
           const original = { data: await readFile(path.join(dir, sourceFile)), name: sourceFile };
           chromaKeyUsed = chooseChromaKey(current.metadata.color);
           const images = [original];
-          if (current.metadata.unworn) {
-            const profile = await loadModelProfile(profilePaths);
-            const front = profile.references.find(ref => ["front", "model"].includes(ref.role));
-            if (front) images.push({ data: await readFile(front.file), name: path.basename(front.file) });
+          const profile = await loadModelProfile(profilePaths);
+          const front = profile.references.find(ref => ["front", "model"].includes(ref.role));
+          if (front) images.push({ data: await readFile(front.file), name: path.basename(front.file) });
+          if (current.internal.cropFile) {
+            images.push({ data: await readFile(path.join(dir, current.internal.cropFile)), name: current.internal.cropFile });
           }
           const basePrompt = options.garmentPrompt || buildGarmentPrompt(current.metadata, chromaKeyUsed);
-          bytes = await openAIEdit({ key, baseUrl: apiBaseUrl(), model: setting("OPENAI_GARMENT_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")), quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1024x1024", images, prompt: current.stages.garment.prompt ? `${basePrompt}\nUser regeneration direction: ${current.stages.garment.prompt}` : basePrompt });
+          const imageRoles = front ? "Image 2 is the front pose reference." : "No front pose reference is supplied; use a neutral straight-on standing pose. Any second image is a detail crop of the source.";
+          bytes = await openAIEdit({ key, baseUrl: apiBaseUrl(), model: setting("OPENAI_GARMENT_MODEL", setting("OPENAI_IMAGE_MODEL", "gpt-image-2")), quality: setting("OPENAI_IMAGE_QUALITY", "high"), size: "1024x1024", images, prompt: `${basePrompt}\n${imageRoles}${current.stages.garment.prompt ? `\nUser regeneration direction: ${current.stages.garment.prompt}` : ""}` });
           const rawName = `${stageName}-${stage.attempts}-source.png`;
           await writeFile(path.join(dir, rawName), bytes);
           failedAssetUrl = `${ASSET_ROOT}/${current.id}/${rawName}`;

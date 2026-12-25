@@ -34,7 +34,7 @@ The **Примерка** view can use an approved front-facing 1024 × 1536 prof
 
 Each garment can have a photographed layer (`photoFit`) and a generated full front view (`standardFit`). **Единый ракурс** uses standardized cards when available. **Фото** shows only the original masks. Compare fit there because image generation can alter wrinkles and hidden details. Positions are saved separately for each mode.
 
-New browser imports start with local masks. To prepare complete cards in Codex, supply the original mask and the active front view as pose reference. Request one transparent PNG per garment, with restored occlusions, a level camera, natural volume, arms down and no visible body. Review before installing. In a private JSON file map each library ID to `{"file":"path/to/card.png","target":[200,354,454]}`. Optional target entries specify the center X, top and height of the visible garment on the 400 × 900 stage. Run `npm run fit:cards -- path/to/cards.json`. The installer accounts for transparent margins and preserves the original masks and IDs.
+New browser imports start with local masks. To prepare complete cards in Codex, supply the original worn photograph, its mask and the active front view as pose reference. Request one transparent PNG per garment in the reference pose, with a level camera, natural volume, arms down and no visible body. Preserve the observed waist, hip, crotch, thigh and leg fit, length, folds, tension, asymmetry and any visible fit problems; do not idealize or tailor the garment or body. Treat hidden details as uncertain. Review before installing. In a private JSON file map each library ID to `{"file":"path/to/card.png","target":[200,354,454]}`. Optional target entries specify the center X, top and height of the visible garment on the 400 × 900 stage. Run `npm run fit:cards -- path/to/cards.json`. The installer accounts for transparent margins and preserves the original masks and IDs.
 
 Mark off-body sources with **Снято без примерки** during import or in the editor. On the next generation, use the profile to fill these items with natural volume while preserving cut, ease and wear. Follow each saved look's `fitInstructions` alongside its original sources. Keep observed fit for worn items. Changing this flag does not regenerate saved images.
 
@@ -50,7 +50,7 @@ The mask keeps the photographed fabric at up to 2000 px on the long side of the 
 
 To add photo layers to existing records with archived `sourceRefs`, run `npm run fit:build`, inspect `data/fit-review/`, then run `npm run fit:build -- --write`. Add `--refresh` to reprocess existing layers. Legacy illustrations and IDs are preserved. Optional `data/fit-adjustments.json` maps item IDs to a zero-based `view`, an array `exclude` of polygons made of normalized [x, y] points, and `placement` [centerX, topY, height] in the mannequin's 400 × 900 coordinates. Keep all local assets out of Git.
 
-The optional studio importer requires `OPENAI_API_KEY` in `.env` and at least one personal reference photo. Selecting it sends images to OpenAI and produces illustrations that may change fit.
+The optional studio importer requires `OPENAI_API_KEY` in `.env` and at least one personal reference photo. Selecting it sends the original clothing photograph and, when available, the front profile to OpenAI to produce a front-facing garment illustration. Compare its generated fit and details with the original; the result cannot guarantee the actual fit. The local photo importer does not generate this illustration.
 
 Open [localhost:5173](http://localhost:5173).
 
