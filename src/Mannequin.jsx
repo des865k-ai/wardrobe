@@ -93,12 +93,13 @@ export function Mannequin({ items, initialId }) {
   const svg = useRef(null);
   const [portrait, setPortrait] = useState(false);
   useEffect(() => {
-    fetch("/api/import/config").then(r => r.json()).then(config => setPortrait(config.fittingFront)).catch(() => {});
+    fetch("/api/import/config").then(r => r.json()).then(config => setPortrait(config.fittingFrontHash || config.fittingFront)).catch(() => {});
   }, []);
   const [originals, setOriginals] = useState(false);
   const eligible = items.filter(item => item.photoFit).map(item => {
     const standard = !originals && Boolean(item.standardFit);
-    return { ...item, portrait: portrait && !originals, standard, layer: standard ? item.standardFit : item.photoFit };
+    const fitted = standard && portrait && item.standardFit.portrait?.front === portrait ? item.standardFit.portrait : null;
+    return { ...item, fitted, portrait: portrait && !originals, standard, layer: fitted || (standard ? item.standardFit : item.photoFit) };
   });
   const [choices, setChoices] = useState(() => Object.fromEntries(groups.map(group => {
     const match = eligible.find(item => slot(item) === group.key && (initialId ? item.id === initialId : !item.fitConcern));
@@ -111,6 +112,7 @@ export function Mannequin({ items, initialId }) {
   const openings = useAnchors(selected[2], true);
   const defaultPosition = i => {
     const fit = selected[i].layer;
+    if (selected[i].fitted) return fit.placement;
     if (selected[i].portrait) {
       const [x, y, h] = fit.placement || groups[i].placement;
       if (i === 0) {
@@ -129,7 +131,7 @@ export function Mannequin({ items, initialId }) {
   const widthOf = i => {
     const { layer, portrait, standard } = selected[i];
     const width = position(i)[2] * layer.box.width / layer.box.height;
-    if (!portrait || !standard || i === 2) return width;
+    if (selected[i].fitted || !portrait || !standard || i === 2) return width;
     // Match the photographed wrist span and hip width, accounting for PNG padding.
     const span = i === 1 ? 186 : 277;
     return span * layer.box.width / layer.bounds.width * position(i)[2] / defaultPosition(i)[2];

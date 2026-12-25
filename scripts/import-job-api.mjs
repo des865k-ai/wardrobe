@@ -380,11 +380,13 @@ export function wardrobeImportApi(options = {}) {
     } catch (error) {
       profileError = error.message;
     }
+    const frontBytes = await fittingFront();
     const localReady = await stat(modelFile(profilePaths.dataDir)).then(file => file.isFile(), () => false);
     return {
       ready: localReady || (hasApiKey && referenceCount > 0),
       localReady,
-      fittingFront: Boolean(await fittingFront()),
+      fittingFront: Boolean(frontBytes),
+      fittingFrontHash: frontBytes && digest(frontBytes),
       studioReady: hasApiKey && referenceCount > 0,
       hasApiKey,
       hasModelReference: referenceCount > 0,
@@ -637,6 +639,7 @@ export function wardrobeImportApi(options = {}) {
         const records = await loadImported();
         const existing = records.find(record => record.id === id);
         const fitName = path.basename(existing?.photoFit?.image || "");
+        const portraitName = path.basename(existing?.standardFit?.portrait?.image || "");
         const standardName = path.basename(existing?.standardFit?.image || "");
         const next = records.filter((record) => record.id !== id);
         if (next.length === records.length) return json(res, 404, { error: "Imported wardrobe item not found" });
@@ -644,6 +647,7 @@ export function wardrobeImportApi(options = {}) {
         await Promise.all([
           rm(path.join(libraryAssetDir, `${id}-garment.png`), { force: true }),
           rm(path.join(libraryAssetDir, `${id}-modeled.png`), { force: true }),
+          ...(portraitName.startsWith(id + "-portrait-") ? [rm(path.join(libraryAssetDir, portraitName), { force: true })] : []),
           ...(standardName.startsWith(id + "-standard-") ? [rm(path.join(libraryAssetDir, standardName), { force: true })] : []),
           ...(fitName.startsWith(id + "-fit-") ? [rm(path.join(libraryAssetDir, fitName), { force: true })] : []),
         ]);

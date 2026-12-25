@@ -1,3 +1,4 @@
+import { portraitTrousers } from "./portrait-trousers.mjs";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadEnv } from "vite";
@@ -60,6 +61,16 @@ export async function installCards(dataDir, manifest) {
   const original = await readFile(library, "utf8");
   const items = JSON.parse(original);
   const writes = [];
+  const calibration = await readFile(path.join(dataDir, "trouser-profile.json"), "utf8").then(JSON.parse).catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  const approved = calibration && await readFile(path.join(dataDir, "model-references/fitting-front.sha256"), "utf8")
+    .then(value => value.trim()).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    });
+
   for (const [id, entry] of Object.entries(manifest)) {
     const item = items.find(record => record.id === id);
     if (!/^import-[a-f0-9-]{36}$/i.test(id) || !item?.photoFit) throw new Error("Missing original photo layer: " + id);
@@ -72,6 +83,15 @@ export async function installCards(dataDir, manifest) {
       image: "/api/import/library/" + name,
       source: item.photoFit.image,
     };
+    if (item.part === "lowerbody" && geometry.bounds.height > geometry.bounds.width * 1.6 && approved && calibration.front === approved) {
+      const fitted = await portraitTrousers(bytes, geometry.bounds, calibration, calibration.items?.[id]);
+      if (fitted) {
+        const portraitName = id + "-portrait-" + digest(fitted.bytes).slice(0, 16) + ".png";
+        item.standardFit.portrait = { front: approved, image: "/api/import/library/" + portraitName,
+          box: fitted.box, placement: fitted.placement };
+        writes.push({ file: path.join(dataDir, "imported", portraitName), bytes: fitted.bytes });
+      }
+    }
     writes.push({ file: path.join(dataDir, "imported", name), bytes });
     console.log(item.name, geometry.placement, Math.round(geometry.bounds.width * geometry.placement[2] / geometry.box.height));
   }
