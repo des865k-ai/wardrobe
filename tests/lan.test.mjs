@@ -1,3 +1,4 @@
+import { phoneLogin } from "../scripts/phone-login.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lanHandler, isLanUser } from "../scripts/lan.mjs";
@@ -26,4 +27,24 @@ test("LAN requires credentials, current subnet, matching host and same-origin wr
   assert.equal(request({ authorization: auth }, "POST"), 403);
   assert.equal(request({ authorization: auth, origin: "https://other" }, "DELETE"), 403);
   assert.equal(request({ authorization: auth, origin: "https://" + host }, "POST"), 200);
+});
+
+test("only same-origin loopback requests can issue a QR code", () => {
+  const phone = phoneLogin();
+  const local = "127.0.0.1:4173";
+  const origin = "https://192.168.1.13:4173";
+  function issue(remoteAddress, source) {
+    const req = { method: "POST", url: "/api/phone/new", socket: { remoteAddress },
+      headers: { host: local, origin: source, "x-wardrobe": "phone" } };
+    let status;
+    phone.local(req, {
+      setHeader() {},
+      writeHead(code) { status = code; return this; },
+      end(data) { if (data) assert.match(JSON.parse(data).image, /^data:image\/gif;base64,/); },
+    }, origin);
+    return status;
+  }
+  assert.equal(issue("192.168.1.14", "http://" + local), 403);
+  assert.equal(issue("127.0.0.1", origin), 403);
+  assert.equal(issue("127.0.0.1", "http://" + local), 200);
 });

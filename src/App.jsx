@@ -1,3 +1,4 @@
+import { PhoneLogin } from "./PhoneLogin.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Plus, Trash, X, CoatHanger, MagnifyingGlass } from "./icons.jsx";
 import { WardrobeImportFlow } from "./import-flow.jsx";
@@ -640,7 +641,10 @@ export function App() {
               <button aria-pressed={!fitting} onClick={() => setFitting(false)}>Вещи</button>
               <button aria-pressed={fitting} onClick={() => { setInitialId(null); setFitting(true); }}>Примерка</button>
             </div>}
-            <WardrobeImportFlow onGarmentApproved={addImportedItem} />
+            <div className="gallery-actions">
+              <PhoneLogin />
+              <WardrobeImportFlow onGarmentApproved={addImportedItem} />
+            </div>
           </div>
           {!fitting && <div className="collection">
             <label><MagnifyingGlass size={18}/><input type="search" placeholder="Название или тег" aria-label="Поиск" value={query} onChange={e => setQuery(e.target.value)} /></label>
