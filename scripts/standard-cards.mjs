@@ -1,4 +1,3 @@
-import { portraitTrousers } from "./portrait-trousers.mjs";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadEnv } from "vite";
@@ -80,28 +79,21 @@ export async function installCards(dataDir, manifest) {
 
   for (const [id, entry] of Object.entries(manifest)) {
     const item = items.find(record => record.id === id);
-    if (!/^import-[a-f0-9-]{36}$/i.test(id) || !item) throw new Error("Missing original photo layer: " + id);
+    if (!/^import-[a-f0-9-]{36}$/i.test(id) || !item) throw new Error("Missing wardrobe item: " + id);
     const bytes = await readFile(entry.file);
     const name = id + "-standard-" + digest(bytes).slice(0, 16) + ".png";
     const geometry = await standardGeometry(bytes, entry.target || targets[item.part], item.part);
     item.standardFit = {
       ...geometry,
       image: "/api/import/library/" + name,
-      source: item.photoFit?.image,
     };
+    item.image = item.thumbnail = item.standardFit.image;
     if (item.part === "lowerbody" && geometry.bounds.height > geometry.bounds.width * 1.6 && approved && calibration.front === approved) {
       const settings = calibration.items?.[id] || {};
-      const fitted = settings.preserveSilhouette
-        ? { bytes, box: geometry.box, placement: standardPlacement(geometry.bounds, geometry.box,
-            [calibration.center, settings.waist ?? calibration.waist,
-              (settings.hem ?? calibration.hem) - (settings.waist ?? calibration.waist)]) }
-        : await portraitTrousers(bytes, geometry.bounds, calibration, settings);
-      if (fitted) {
-        const portraitName = id + "-portrait-" + digest(fitted.bytes).slice(0, 16) + ".png";
-        item.standardFit.portrait = { front: approved, image: "/api/import/library/" + portraitName,
-          box: fitted.box, placement: fitted.placement };
-        writes.push({ file: path.join(dataDir, "imported", portraitName), bytes: fitted.bytes });
-      }
+      const placement = standardPlacement(geometry.bounds, geometry.box,
+        [calibration.center, settings.waist ?? calibration.waist,
+          (settings.hem ?? calibration.hem) - (settings.waist ?? calibration.waist)]);
+      item.standardFit.portrait = { front: approved, image: item.image, box: geometry.box, placement };
     }
     writes.push({ file: path.join(dataDir, "imported", name), bytes });
     console.log(item.name, geometry.placement, Math.round(geometry.bounds.width * geometry.placement[2] / geometry.box.height));

@@ -76,8 +76,7 @@ test("standard placement removes transparent padding without distorting proporti
 test("finals accept a complete outfit, save the layout locally and expose only the two images", async t => {
   const { request, root } = await fixture(t);
   const layers = ["upperbody", "lowerbody", "shoes"].map(part => ({
-    part, unworn: part === "shoes", name: part, id: part, photoFit: { image: "/api/import/library/" + part + ".png" },
-    standardFit: part === "upperbody" ? { image: "/api/import/library/upperbody.png" } : undefined,
+    part, unworn: part === "shoes", name: part, id: part, standardFit: { image: "/api/import/library/" + part + ".png" },
   }));
   await writeFile(path.join(root, "library.json"), JSON.stringify(layers));
   const png = await sharp({ create: { width: 24, height: 36, channels: 3, background: "white" } }).png().toBuffer();

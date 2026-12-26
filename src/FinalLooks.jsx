@@ -10,6 +10,7 @@ async function snapshot(svg) {
   copy.setAttribute("width", "800");
   copy.setAttribute("height", "1800");
   await Promise.all([...copy.querySelectorAll("image")].map(async image => {
+    if (image.getAttribute("href").startsWith("data:")) return;
     const response = await fetch(image.getAttribute("href"));
     if (!response.ok) throw new Error("Не удалось открыть слой.");
     const blob = await response.blob();
@@ -34,7 +35,7 @@ async function snapshot(svg) {
   return canvas.toDataURL("image/png");
 }
 
-export function FinalLooks({ selected, svg, onRestore }) {
+export function FinalLooks({ selected, svg, onRestore, adjusting }) {
   const [looks, setLooks] = useState([]);
   const [currentId, setCurrentId] = useState(null);
   const [compare, setCompare] = useState(false);
@@ -103,10 +104,10 @@ export function FinalLooks({ selected, svg, onRestore }) {
   return (
     <div className="final-looks">
       <div className="final-actions">
-        <button className="final-primary" disabled={!complete || busy || running} onClick={() => save(true)}>
+        <button className="final-primary" disabled={!complete || adjusting || busy || running} onClick={() => save(true)}>
           {running ? "Terra создаёт образ…" : busy ? "Подготовка…" : "Сгенерировать образ"}
         </button>
-        <button disabled={!complete || busy} onClick={() => save(false)}>Сохранить</button>
+        <button disabled={!complete || adjusting || busy} onClick={() => save(false)}>Сохранить</button>
         {!!looks.length && <button onClick={() => {
           setCurrentId((looks.find(look => look.running) || looks[0]).id);
           setCompare(false);

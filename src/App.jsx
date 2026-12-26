@@ -169,7 +169,7 @@ function GalleryItem({ item, selected, onOpen }) {
       <span className="tile">
       {item.fitConcern && <span className="fit-flag">Плохая посадка</span>}
       <OptimizedImage
-        src={item.standardFit?.image || item.photoFit?.image || item.thumbnail || item.image}
+        src={item.standardFit?.image || item.thumbnail || item.image}
         alt=""
         sizes="(max-width: 520px) calc(50vw - 16px), (max-width: 860px) calc(33vw - 18px), 180px"
         breakpoints={[120, 180, 240, 320, 480]}
@@ -360,9 +360,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
   const [shaking, setShaking] = useState(false);
   const [closeBlocked, setCloseBlocked] = useState(false);
   const type = TYPE_MAP[item.part]?.singular || "Вещь";
-  const [catalog, setCatalog] = useState(Boolean(item.standardFit));
-  const photo = item.photoFit && !catalog;
-  const hasModeledImage = Boolean(item.modeledImage && !photo && !item.standardFit);
+  const hasModeledImage = Boolean(item.modeledImage && !item.standardFit);
   const pieceRotation = useMemo(() => {
     const hash = [...item.id].reduce((total, character) => total + character.charCodeAt(0), 0);
     return `${(hash % 9) - 4}deg`;
@@ -486,7 +484,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
     >
       <OptimizedImage
         ref={imageRef}
-        src={photo ? item.photoFit.image : item.standardFit?.image || item.image}
+        src={item.standardFit?.image || item.image}
         alt={`Selected ${type.toLowerCase()}`}
         sizes="(max-width: 520px) 40vw, 300px"
         breakpoints={[160, 240, 320, 480, 640]}
@@ -535,13 +533,9 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
         </>
       )}
 
-      {(item.photoFit || item.standardFit) && <div className="fit-actions">
-        {item.photoFit && (item.standardFit || item.photoFit.image !== item.image) && <button onClick={() => { setSampling(null); setCatalog(!catalog); }}>
-          {catalog ? "Вырезка с фото" : item.standardFit ? "Для примерки" : "Иллюстрация"}
-        </button>}
+      {item.standardFit && <div className="fit-actions">
         {item.part !== "accessories_up" && <button onClick={() => isDirty ? nudgeUnsaved() : onTry(item.id)}>Примерить</button>}
-        <a href={photo ? item.photoFit.image : item.standardFit?.image || item.image} target="_blank" rel="noreferrer">Увеличить</a>
-        <p>{photo ? "Вырезка с фото. Закрытые участки не дорисованы." : item.standardFit ? "ИИ восстановил скрытые участки и выровнял ракурс. Сверяйте посадку с фото." : "Иллюстрация ИИ. Посадка может отличаться."}</p>
+        <a href={item.standardFit?.image || item.image} target="_blank" rel="noreferrer">Увеличить</a>
       </div>}
       <div className="viewer-details editing">
         <ItemEditor
@@ -579,7 +573,7 @@ export function App() {
   const [fitting, setFitting] = useState(false);
   const [initialId, setInitialId] = useState(null);
   const [query, setQuery] = useState("");
-  const canTry = items.some(item => (item.photoFit || item.standardFit) && item.part !== "accessories_up");
+  const canTry = items.some(item => item.standardFit && item.part !== "accessories_up");
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -659,22 +653,21 @@ export function App() {
             <WardrobeImportFlow onGarmentApproved={addImportedItem} />
           </div>
           {!fitting && <div className="collection">
-            <h1>Гардероб <sup>{items.length}</sup></h1>
             <label><MagnifyingGlass size={18}/><input type="search" placeholder="Название или тег" aria-label="Поиск" value={query} onChange={e => setQuery(e.target.value)} /></label>
+            <nav className="category-nav" aria-label="Категории">
+              {TYPES.map((type) => (
+                <button
+                  key={type.id}
+                  type="button"
+                  className={activeType === type.id ? "active" : ""}
+                  onClick={() => chooseType(type.id)}
+                  aria-pressed={activeType === type.id}
+                >
+                  {type.label}
+                </button>
+              ))}
+            </nav>
           </div>}
-          {!fitting && <nav className="category-nav" aria-label="Категории">
-            {TYPES.map((type) => (
-              <button
-                key={type.id}
-                type="button"
-                className={activeType === type.id ? "active" : ""}
-                onClick={() => chooseType(type.id)}
-                aria-pressed={activeType === type.id}
-              >
-                {type.label}
-              </button>
-            ))}
-          </nav>}
         </header>
 
         {error && <p className="status error">{error}</p>}

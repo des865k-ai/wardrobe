@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { fitPortrait } from "./fit-contour.mjs";
 import { FinalLooks } from "./FinalLooks.jsx";
 import { ArrowCounterClockwise, SlidersHorizontal } from "@phosphor-icons/react";
 import "./mannequin.css";
@@ -14,8 +15,7 @@ function slot(item) {
 }
 
 function positionKey(item) {
-  if (item.portrait) return "wardrobe-portrait-" + item.layer.image;
-  return item.standard ? "wardrobe-standard-" + item.layer.image : "wardrobe-position-" + item.id;
+  return "wardrobe-portrait-" + item.layer.image;
 }
 
 function placement(item, value) {
@@ -61,45 +61,54 @@ function useAnchors(item, shoes) {
   return src && result?.src === src ? result : null;
 }
 
-function MannequinForm({ top, bottom, shoes, standard }) {
-  return (
-    <g fill="url(#porcelain)">
-      <defs>
-        <linearGradient id="porcelain">
-          <stop stopColor="#c2baac" />
-          <stop offset=".4" stopColor="#e4dfd5" />
-          <stop offset="1" stopColor="#b9b1a5" />
-        </linearGradient>
-      </defs>
-      {standard
-        ? <path d="M179 79 L177 138 L143 176 L150 405 L250 405 L257 176 L223 138 L221 79Z" />
-        : <path d="M171 76 Q170 109 165 120 L119 138 Q100 146 103 185 L133 282 L130 465 L270 465 L267 282 L297 185 Q300 146 281 138 L235 120 Q230 109 229 76Z" />}
-      <path d="M159 52 Q156 9 200 8 Q244 9 241 52 Q235 103 200 111 Q165 103 159 52Z" />
-      {[false, true].map(mirror => (
-        <g key={String(mirror)} transform={mirror ? "translate(400 0) scale(-1 1)" : undefined}>
-          {standard && (top
-            ? <path d="M90 413 L107 413 L107 433 Q116 456 111 463 L105 454 Q108 482 99 489 Q86 485 85 457 L89 436Z" />
-            : <path d="M106 199 L119 215 L111 317 L100 419 Q110 455 101 463 L96 452 Q98 484 89 489 Q74 477 76 442 L81 415 L78 307 L90 211Z" />)}
-          {!top && !standard && <path d="M117 139 Q84 139 85 206 L71 307 L65 424 Q54 471 78 494 Q94 501 90 473 L97 451 L91 426 L111 322 L127 200Z" />}
-          {!bottom && <path d="M128 360 Q100 417 122 568 L118 670 Q123 750 127 810 L148 810 L165 671 L183 550 L200 457 L201 360Z" />}
-          {!shoes && <path d="M127 798 L147 798 Q158 838 145 855 Q99 883 80 863 Q75 852 127 798Z" />}
-        </g>
-      ))}
-    </g>
-  );
+async function loadImage(src) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return image;
+}
+
+function usePortrait(portrait, layers) {
+  const [result, setResult] = useState(null);
+  const reference = useRef(null);
+  const key = JSON.stringify([portrait, layers]);
+  useEffect(() => {
+    const [front, garments] = JSON.parse(key);
+    if (!front) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        if (reference.current?.hash !== front) {
+          reference.current = { hash: front, photo: loadImage("/api/import/fitting-front") };
+        }
+        const [photo, ...images] = await Promise.all([
+          reference.current.photo,
+          ...garments.map(item => loadImage(item.image)),
+        ]);
+        if (cancelled) return;
+        const src = fitPortrait(photo, garments.map((item, i) => ({ ...item, image: images[i] })));
+        setResult({ key, src });
+      } catch {
+        if (!cancelled) {
+          reference.current = null;
+          setResult({ key, error: true });
+        }
+      }
+    }, 70);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [key]);
+  return result?.key === key ? result : null;
 }
 
 export function Mannequin({ items, initialId }) {
   const svg = useRef(null);
-  const [portrait, setPortrait] = useState(false);
+  const [portrait, setPortrait] = useState(null);
   useEffect(() => {
-    fetch("/api/import/config").then(r => r.json()).then(config => setPortrait(config.fittingFrontHash || config.fittingFront)).catch(() => {});
+    fetch("/api/import/config").then(r => r.json()).then(config => setPortrait(config.fittingFrontHash || false)).catch(() => setPortrait(false));
   }, []);
-  const [originals, setOriginals] = useState(false);
-  const eligible = items.filter(item => item.photoFit || item.standardFit).map(item => {
-    const standard = (!originals || !item.photoFit) && Boolean(item.standardFit);
-    const fitted = standard && portrait && item.standardFit.portrait?.front === portrait ? item.standardFit.portrait : null;
-    return { ...item, fitted, portrait: portrait && !originals, standard, layer: fitted || (standard ? item.standardFit : item.photoFit) };
+  const eligible = items.filter(item => item.standardFit).map(item => {
+    const fitted = portrait && item.standardFit.portrait?.front === portrait ? item.standardFit.portrait : null;
+    return { ...item, fitted, layer: fitted || item.standardFit };
   });
   const [choices, setChoices] = useState(() => Object.fromEntries(groups.map(group => {
     const match = eligible.find(item => slot(item) === group.key && (initialId ? item.id === initialId : !item.fitConcern));
@@ -113,51 +122,45 @@ export function Mannequin({ items, initialId }) {
   const defaultPosition = i => {
     const fit = selected[i].layer;
     if (selected[i].fitted) return fit.placement;
-    if (selected[i].portrait) {
-      const [x, y, h] = fit.placement || groups[i].placement;
-      if (i === 0) {
-        const offset = /рубашк|\bshirt\b/iu.test(selected[i].name) ? 18 : 31;
-        return [x - 3, y + offset, Math.round(h * 1.035)];
-      }
-      if (i === 1) return [x - 3, y + 43, h];
-      return fit.feet ? [200, 830, 66] : [200, 797, 102];
-    }
-    if (selected[i].standard) return fit.placement;
-    // A shoe pair from a different pose has no common frame with the pants.
-    if (i === 2 && fit.source !== selected[1]?.photoFit?.source) return groups[i].placement;
-    return fit.placement || groups[i].placement;
+    const [, , h] = fit.placement || groups[i].placement;
+    if (i === 2) return fit.feet ? [200, 830, 66] : [200, 797, 102];
+    const { box, bounds } = fit;
+    const factor = h / box.height;
+    const center = 206 + (box.width / 2 - bounds.left - bounds.width / 2) * factor;
+    const top = i === 1 ? 415 : 180;
+    return [Math.round(center), Math.round(top - bounds.top * factor), h];
   };
   const position = i => positions[positionKey(selected[i])] || placement(selected[i], defaultPosition(i));
   const widthOf = i => {
-    const { layer, portrait, standard } = selected[i];
-    const width = position(i)[2] * layer.box.width / layer.box.height;
-    if (selected[i].fitted || !portrait || !standard || i === 2) return width;
-    // Match the photographed wrist span and hip width, accounting for PNG padding.
-    const span = i === 1 ? 186 : 277;
-    return span * layer.box.width / layer.bounds.width * position(i)[2] / defaultPosition(i)[2];
+    const { box } = selected[i].layer;
+    return position(i)[2] * box.width / box.height;
   };
+  const adapted = usePortrait(portrait, [0, 1].filter(i => selected[i]).map(i => {
+    const [center, y, h] = position(i);
+    const w = widthOf(i);
+    return { image: selected[i].layer.image, x: center - w / 2, y, w, h, lower: i === 1 };
+  }));
   const move = (i, value) => {
     const key = positionKey(selected[i]);
     setPositions(prev => ({ ...prev, [key]: value }));
     localStorage.setItem(key, JSON.stringify(value));
   };
+  if (portrait === null) return <p className="status">Загрузка модели…</p>;
+  if (!portrait) return <p className="status">Для примерки нужно подтверждённое фронтальное фото.</p>;
   return (
-    <section className="fitting" aria-label="Коллаж из фотографий">
-      <div className={portrait && !originals ? "fit-stage portrait-stage" : "fit-stage"}>
+    <section className="fitting" aria-label="Примерка на модели">
+      <div className="fit-stage portrait-stage">
         <svg ref={svg} viewBox="0 0 400 900" role="img" aria-label="Примерка выбранных вещей">
-          {portrait && !originals ? (
-            <image href="/api/import/fitting-front" x="-100" width="600" height="900" onError={() => setPortrait(false)} />
-          ) : <>
-          <ellipse cx="200" cy="872" rx="136" ry="13" fill="#4d4535" opacity=".09" />
-          <MannequinForm standard={selected[0]?.standard} top={selected[0] && !selected[0].tags?.some(tag => /короткий рукав|short sleeve/iu.test(tag))} bottom={selected[1]} shoes={selected[2]} />
-          </>}
+          {adapted?.src
+            ? <image href={adapted.src} width="400" height="900" />
+            : <image href="/api/import/fitting-front" x="-100" width="600" height="900" />}
           {[2, 1, 0].map(i => {
             if (!selected[i]) return null;
             const { image, source } = selected[i].layer;
             const [center, y, height] = position(i);
             const width = widthOf(i);
             const { feet, box } = selected[i].layer;
-            if (i === 2 && selected[i].portrait && feet) {
+            if (i === 2 && feet) {
               // Foot centers on the 400 × 900 front portrait, independent of trouser cuffs.
               const span = height * 1.2;
               return feet.map((rect, side) => (
@@ -185,15 +188,9 @@ export function Mannequin({ items, initialId }) {
         </svg>
       </div>
       <div className="fit-layers">
-        <h2>Собрать комплект</h2>
-        {(portrait || eligible.some(item => item.standardFit)) && <div className="fit-switch fit-mode">
-          <button aria-pressed={!originals} onClick={() => setOriginals(false)}>{portrait ? "На модели" : "Единый ракурс"}</button>
-          <button aria-pressed={originals} onClick={() => setOriginals(true)}>Без модели</button>
-        </div>}
-        <p>{selected.some(item => item?.standard)
-          ? "ИИ выровнял ракурс и восстановил скрытые участки. Сверяйте посадку с исходным фото."
-          : "Вырезки из оригиналов. Масштаб и стыки приблизительные."}</p>
-        <FinalLooks selected={selected} svg={svg} onRestore={ids => {
+        <h2>Примерка</h2>
+        {adapted?.error && <p role="alert">Не удалось подогнать контур. Показано исходное фото модели.</p>}
+        <FinalLooks adjusting={!adapted || adapted.error} selected={selected} svg={svg} onRestore={ids => {
           setChoices(Object.fromEntries(groups.map(group => [group.key, eligible.find(item => slot(item) === group.key && ids.includes(item.id))?.id])));
           setEditing(null);
         }} />

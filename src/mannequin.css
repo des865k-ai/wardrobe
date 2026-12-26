@@ -84,7 +84,6 @@
   .app-shell.is-fitting .import-tray { display: none; }
 }
 
-.fit-mode { width: fit-content; margin-block: 16px 10px; }
 .final-looks { margin-top: 18px; }
 .final-actions, .look-dialog header, .look-list { display: flex; align-items: center; gap: 8px; }
 .final-actions { flex-wrap: wrap; margin: 12px 0 8px; }

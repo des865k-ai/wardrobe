@@ -251,7 +251,6 @@ export function wardrobeImportApi(options = {}) {
         const id = wardrobeDeleteMatch[1];
         const records = await loadImported();
         const existing = records.find(record => record.id === id);
-        const fitName = path.basename(existing?.photoFit?.image || "");
         const portraitName = path.basename(existing?.standardFit?.portrait?.image || "");
         const standardName = path.basename(existing?.standardFit?.image || "");
         const next = records.filter((record) => record.id !== id);
@@ -262,7 +261,6 @@ export function wardrobeImportApi(options = {}) {
           rm(path.join(libraryAssetDir, `${id}-modeled.png`), { force: true }),
           ...(portraitName.startsWith(id + "-portrait-") ? [rm(path.join(libraryAssetDir, portraitName), { force: true })] : []),
           ...(standardName.startsWith(id + "-standard-") ? [rm(path.join(libraryAssetDir, standardName), { force: true })] : []),
-          ...(fitName.startsWith(id + "-fit-") ? [rm(path.join(libraryAssetDir, fitName), { force: true })] : []),
         ]);
         return json(res, 200, { deleted: true, id });
       }
