@@ -67,16 +67,27 @@ export async function listLooks(dataDir) {
   return looks.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+export async function outfitInputs(dataDir, layers, image, front) {
+  const profile = front ? {
+    references: [{ role: "front", data: front }],
+    prompt: "Image 1 is the approved front reference. Preserve face, age, build and body volume. Ignore its clothing.",
+  } : {
+    references: [],
+    prompt: "There is no identity reference. Use a neutral adult studio model with natural proportions.",
+  };
+  return finalInputs(profile, dataDir, layers, image);
+}
+
 export async function finalInputs(profile, dataDir, layers, image) {
   const images = [];
-  for (const { file, role } of profile.references) {
-    images.push({ data: await readFile(file), name: role + ".png" });
+  for (const { file, role, data } of profile.references) {
+    images.push({ data: data || await readFile(file), name: role + ".png" });
   }
   images.push({ data: image, name: "mannequin.png" });
   const prompt = [
     profile.prompt,
-    `Image ${images.length} is a layout guide for the final outfit, including placement, layering, and original hem lengths before styling. Show the fully dressed reference person in this pose. Use the front reference for identity and keep the natural proportions.`,
-    "Use the following original garment photos as the authority for material, color, details and fit where worn. Missing pixels are occlusions. Complete just the missing areas.",
+    `Image ${images.length} is a layout guide for the final outfit, including placement, layering, and original hem lengths before styling. Show the fully dressed reference person in this pose. If supplied, use the front reference for identity and keep the natural proportions.`,
+    "Use the following garment images as the authority for material, color, details and fit where worn. Missing pixels are occlusions. Complete just the missing areas.",
   ];
   for (const layer of layers) {
     const name = path.basename((layer.standardFit || layer.photoFit).image);

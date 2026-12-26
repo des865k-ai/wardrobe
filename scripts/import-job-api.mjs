@@ -1,11 +1,11 @@
-import { analyzeCard } from "./codex-card.mjs";
+import { analyzeCard, generateOutfit } from "./codex-card.mjs";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { digest, standardGeometry, targets } from "./standard-cards.mjs";
-import { listLooks, saveLook, selectLayers } from "./final-looks.mjs";
+import { outfitInputs, listLooks, saveLook, selectLayers } from "./final-looks.mjs";
 
 const API_ROOT = "/api/import/jobs";
 const PARTS = new Set(["upperbody", "wholebody_up", "lowerbody", "accessories_up", "shoes"]);
@@ -97,6 +97,31 @@ export function wardrobeImportApi(options = {}) {
   const running = new Set();
   const failures = new Map();
 
+  function checkLaunch(req) {
+    if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+        || req.headers["x-wardrobe"] !== "analyze"
+        || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host)
+        || (req.headers.origin && req.headers.origin !== "http://" + req.headers.host)) {
+      throw Object.assign(new Error("Запускайте Codex на этом компьютере через localhost"), { status: 403 });
+    }
+    if (running.size) throw Object.assign(new Error("Дождитесь завершения текущей генерации"), { status: 409 });
+  }
+
+  async function renderOutfit(id, dir, inputs) {
+    running.add(id);
+    failures.delete(id);
+    try {
+      const bytes = await (options.generateOutfit || generateOutfit)(inputs);
+      const image = await sharp(bytes).png().toBuffer();
+      await writeFile(path.join(dir, "result.tmp"), image);
+      await rename(path.join(dir, "result.tmp"), path.join(dir, "result.png"));
+    } catch (error) {
+      failures.set(id, error.code ? "Не удалось сохранить образ" : error.message);
+    } finally {
+      running.delete(id);
+    }
+  }
+
   async function generate(id, dir, reference) {
     running.add(id);
     failures.delete(id);
@@ -172,7 +197,12 @@ export function wardrobeImportApi(options = {}) {
       }
       const { dataDir } = profilePaths;
       if (url.pathname === "/api/import/finals") {
-        if (req.method === "GET") return json(res, 200, await listLooks(dataDir));
+        if (req.method === "GET") {
+          const looks = await listLooks(dataDir);
+          return json(res, 200, looks.map(look => ({
+            ...look, running: running.has(look.id), error: failures.get(look.id),
+          })));
+        }
         if (req.method === "POST") {
           const input = await body(req, 8 * 1024 * 1024);
           if (input.mode !== "codex") return json(res, 400, { error: "Выберите Codex" });
@@ -180,6 +210,21 @@ export function wardrobeImportApi(options = {}) {
           const look = await saveLook(dataDir, layers, decodeImage(input).data, "codex");
           return json(res, 201, { id: look.id });
         }
+      }
+      const launch = url.pathname.match(/^\/api\/import\/finals\/([a-f0-9-]{36})\/generate$/i);
+      if (launch && req.method === "POST") {
+        checkLaunch(req);
+        const id = launch[1];
+        const dir = path.join(dataDir, "finals", id);
+        const look = JSON.parse(await readFile(path.join(dir, "look.json"), "utf8"));
+        if (await stat(path.join(dir, "result.png")).then(() => true, () => false)) {
+          return json(res, 409, { error: "Этот образ уже готов. Создайте новый вариант из примерки." });
+        }
+        const layers = selectLayers(look.garmentIds, await loadImported());
+        const image = await readFile(path.join(dir, "mannequin.png"));
+        const inputs = await outfitInputs(dataDir, layers, image, await fittingFront());
+        void renderOutfit(id, dir, inputs);
+        return json(res, 202, { running: true });
       }
       const render = url.pathname.match(/^\/api\/import\/finals\/([a-f0-9-]{36})\/(result|mannequin)\.png$/i);
       if (render && req.method === "GET") {
@@ -261,13 +306,7 @@ export function wardrobeImportApi(options = {}) {
         }
         if (running.has(id)) return json(res, 409, { error: "Анализ уже идёт" });
         if (action === "analyze" && req.method === "POST") {
-          if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
-              || req.headers["x-wardrobe"] !== "analyze"
-              || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host)
-              || (req.headers.origin && req.headers.origin !== "http://" + req.headers.host)) {
-            return json(res, 403, { error: "Запускайте анализ на этом компьютере через localhost" });
-          }
-          if (running.size) return json(res, 409, { error: "Дождитесь завершения текущего анализа" });
+          checkLaunch(req);
           await stat(path.join(dir, "original.png"));
           const front = await fittingFront();
           void generate(id, dir, front && path.join(dataDir, "model-references", "front.png"));

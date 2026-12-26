@@ -97,16 +97,16 @@
   padding: 10px 13px;
   text-decoration: none;
 }
-.final-actions .final-primary { background: var(--accent); border-color: var(--accent); color: white; }
+.final-actions .final-primary { background: #254e3c; border-color: #254e3c; color: white; }
 .final-actions button:disabled { opacity: .45; cursor: default; }
 .final-actions button:not(:disabled):hover, .final-actions a:hover { background: var(--ink); color: var(--paper); }
 .final-looks p[role=alert] { color: var(--accent); }
-.look-dialog { padding: 0; border: 0; width: min(92vw, 580px); max-height: 94dvh; background: var(--paper); color: var(--ink); }
+.look-dialog { border-radius: 20px; padding: 0; border: 0; width: min(92vw, 580px); max-height: 94dvh; background: var(--paper); color: var(--ink); }
 .look-dialog::backdrop { background: rgba(20,17,13,.48); }
 .look-dialog section { padding: 18px; }
 .look-dialog header { justify-content: space-between; margin-bottom: 12px; }
 .look-dialog header button { font-size: 22px; line-height: 1; padding: 6px 10px; }
-.look-result { display: block; width: 100%; height: 54dvh; object-fit: contain; background: #efeae2; margin-bottom: 12px; }
+.look-result { display: block; width: 100%; height: 54dvh; object-fit: contain; border-radius: 14px; background: #f0f1ed; margin-bottom: 12px; }
 .look-list { overflow-x: auto; padding-top: 6px; }
 .look-list button { padding: 3px; }
 .look-list button[aria-pressed=true] { border-color: var(--accent); }

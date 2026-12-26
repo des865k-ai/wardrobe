@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+const disclosure = "GPT-6.1 Terra · Высокое усилие. Codex получит примерку, карточки вещей и подтверждённое фронтальное фото, если оно есть.";
 const endpoint = "/api/import/finals";
 
 // Inline just the image layers so the SVG can be rasterized by the browser
@@ -52,7 +53,30 @@ export function FinalLooks({ selected, svg, onRestore }) {
     refresh().catch(e => setError(e.message));
   }, [refresh]);
 
-  const save = async mode => {
+  const running = looks.some(look => look.running);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => refresh().catch(e => setError(e.message)), 3500);
+    return () => clearInterval(timer);
+  }, [running, refresh]);
+
+  const generate = async id => {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(endpoint + "/" + id + "/generate", {
+        method: "POST", headers: { "X-Wardrobe": "analyze" },
+      });
+      if (!response.ok) throw new Error((await response.json()).error);
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async launch => {
     setBusy(true);
     setError("");
     try {
@@ -61,12 +85,13 @@ export function FinalLooks({ selected, svg, onRestore }) {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageDataUrl, garmentIds, mode }),
+        body: JSON.stringify({ imageDataUrl, garmentIds, mode: "codex" }),
       });
       const result = await response.json();
       await refresh();
       if (!response.ok) throw new Error(result.error);
       setCurrentId(result.id);
+      if (launch) await generate(result.id);
       setCompare(false);
     } catch (e) {
       setError(e.message || "Не удалось сохранить комплект.");
@@ -78,34 +103,42 @@ export function FinalLooks({ selected, svg, onRestore }) {
   return (
     <div className="final-looks">
       <div className="final-actions">
-        <button className="final-primary" disabled={!complete || busy} onClick={() => save("codex")}>
-          {busy ? "Подготовка…" : "Сохранить для Codex"}
+        <button className="final-primary" disabled={!complete || busy || running} onClick={() => save(true)}>
+          {running ? "Terra создаёт образ…" : busy ? "Подготовка…" : "Сгенерировать образ"}
         </button>
-        {!!looks.length && <button onClick={() => { setCurrentId(looks[0].id); setCompare(false); }}>Финалы · {looks.length}</button>}
+        <button disabled={!complete || busy} onClick={() => save(false)}>Сохранить</button>
+        {!!looks.length && <button onClick={() => {
+          setCurrentId((looks.find(look => look.running) || looks[0]).id);
+          setCompare(false);
+          setError("");
+        }}>Образы · {looks.length}</button>}
       </div>
-      <p>{!complete ? "Выберите верх и низ для финального образа." : "Сохраните комплект и попросите Codex сделать финал в чате."}</p>
-      {error && <p role="alert">{error}</p>}
+      <p>{!complete ? "Выберите верх и низ для финального образа." : disclosure}</p>
+      {error && !active && <p role="alert">{error}</p>}
       {active && (
         <dialog className="look-dialog" ref={node => { if (node && !node.open) node.showModal(); }}
           onCancel={() => setCurrentId(null)} onClick={event => { if (event.target === event.currentTarget) setCurrentId(null); }}>
           <section>
             <header>
-              <strong>{active.result ? "Финальный образ" : "Сохранено для Codex"}</strong>
+              <strong>{active.result ? "Финальный образ" : active.running ? "Terra создаёт образ…" : "Сохранённая примерка"}</strong>
               <button onClick={() => setCurrentId(null)} aria-label="Закрыть">×</button>
             </header>
             <img className="look-result" src={active.result && !compare ? active.result : active.preview} alt={active.names.join(", ")} />
             <p>{active.names.join(" · ")}</p>
-            <p>{active.result ? "Иллюстрация ИИ. Сверяйте посадку с исходными фото." :
-              `Напишите в чате проекта «Сгенерируй финал Wardrobe ${active.id.slice(0, 8)}».`}</p>
+            <p>{active.running ? "Можно закрыть окно. Готовый результат появится в разделе «Образы»." :
+              active.result ? "Иллюстрация ИИ. Сверяйте посадку с исходными фото." : disclosure}</p>
+            {(error || active.error) && <p role="alert">{error || active.error}</p>}
             <div className="final-actions">
               {active.result ? <button onClick={() => setCompare(!compare)}>{compare ? "К финалу" : "Сравнить с примеркой"}</button> :
-                <button onClick={() => refresh().catch(e => setError(e.message))}>Обновить</button>}
+                !active.running && <button className="final-primary" disabled={busy || running} onClick={() => generate(active.id)}>
+                  {active.error ? "Повторить" : "Сгенерировать образ"}
+                </button>}
               <button onClick={() => { onRestore(active.garmentIds); setCurrentId(null); }}>Выбрать вещи</button>
               {active.result && <a download="wardrobe.png" href={active.result}>Скачать</a>}
             </div>
             {looks.length > 1 && <div className="look-list">
               {looks.map(look => <button key={look.id} aria-pressed={look.id === currentId}
-                onClick={() => { setCurrentId(look.id); setCompare(false); }}>
+                onClick={() => { setCurrentId(look.id); setCompare(false); setError(""); }}>
                 <img src={look.result || look.preview} alt={look.names.join(", ")} />
               </button>)}
             </div>}

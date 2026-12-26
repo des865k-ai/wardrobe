@@ -9,9 +9,9 @@ import { finalInputs } from "../scripts/final-looks.mjs";
 import path from "node:path";
 import { wardrobeImportApi } from "../scripts/import-job-api.mjs";
 
-async function fixture(t, analyze) {
+async function fixture(t, analyze, generateOutfit) {
   const root = await mkdtemp(path.join(os.tmpdir(), "wardrobe-test-"));
-  const plugin = wardrobeImportApi({ analyze, env: { WARDROBE_DATA_DIR: root } });
+  const plugin = wardrobeImportApi({ analyze, generateOutfit, env: { WARDROBE_DATA_DIR: root } });
   await plugin.configResolved({ root });
   const server = createServer();
   plugin.configurePreviewServer({ middlewares: { use: handler => server.on("request", handler) } });
@@ -161,4 +161,44 @@ test("analysis is explicit, sends only the approved reference and blocks duplica
     await new Promise(resolve => setTimeout(resolve, 20));
   }
   assert.fail("Analysis timed out");
+});
+
+test("saved looks require a local launch, support retry and preserve the finished image", async t => {
+  const png = await sharp({ create: { width: 24, height: 36, channels: 3, background: "white" } }).png().toBuffer();
+  const calls = [];
+  const { request, root } = await fixture(t, null, async inputs => {
+    calls.push(inputs);
+    if (calls.length === 1) throw new Error("Retry test");
+    return png;
+  });
+  const layers = ["upperbody", "lowerbody"].map(part => ({
+    id: part, name: part, part, standardFit: { image: "/api/import/library/" + part + ".png" },
+  }));
+  for (const layer of layers) await writeFile(path.join(root, "imported", layer.part + ".png"), png);
+  await writeFile(path.join(root, "library.json"), JSON.stringify(layers));
+  const folder = path.join(root, "model-references");
+  await mkdir(folder);
+  await writeFile(path.join(folder, "front.png"), png);
+  const { id } = await (await request("finals", "POST", {
+    mode: "codex", garmentIds: layers.map(layer => layer.id), imageBase64: png.toString("base64"),
+  })).json();
+  const route = "finals/" + id + "/generate";
+  const launch = () => request(route, "POST", {}, { "x-wardrobe": "analyze" });
+  assert.equal((await request(route, "POST")).status, 403);
+  assert.equal(calls.length, 0);
+  assert.equal((await launch()).status, 202);
+  const status = async () => (await (await request("finals")).json())[0];
+  assert.equal((await status()).error, "Retry test");
+  assert.deepEqual(calls[0].images.map(image => image.name), ["mannequin.png", "upperbody.png", "lowerbody.png"]);
+  const { digest } = await import("../scripts/standard-cards.mjs");
+  await writeFile(path.join(folder, "fitting-front.sha256"), digest(png));
+  assert.equal((await launch()).status, 202);
+  for (let i = 0; i < 100 && (await status()).running; i++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.deepEqual(calls[1].images[0].data, png);
+  assert.equal(calls[1].images[0].name, "front.png");
+  assert.ok((await status()).result);
+  assert.equal((await status()).error, undefined);
+  assert.equal((await launch()).status, 409);
 });
