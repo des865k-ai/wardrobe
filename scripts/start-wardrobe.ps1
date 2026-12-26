@@ -5,11 +5,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $repo
 
 try {
-    $siteHost = & node --input-type=module -e "import {loadEnv} from 'vite'; console.log(loadEnv('production', process.cwd(), 'WARDROBE_').WARDROBE_HOST || '127.0.0.1')"
-    if ($LASTEXITCODE -ne 0) { throw 'Unable to read the Wardrobe configuration. Run npm ci in the project folder.' }
-    if ($siteHost -eq '0.0.0.0') { $siteHost = '127.0.0.1' }
-    if ($siteHost.Contains(':')) { $siteHost = "[$siteHost]" }
-    $site = "http://${siteHost}:4173"
+    $site = 'http://127.0.0.1:4173'
 
     function Test-WardrobeCatalog {
         try {

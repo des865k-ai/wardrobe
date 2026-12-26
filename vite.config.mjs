@@ -1,9 +1,13 @@
+import path from "node:path";
+import os from "node:os";
+import { wardrobeLan } from "./scripts/lan.mjs";
 import { defineConfig, loadEnv } from "vite";
 import { wardrobeImportApi } from "./scripts/import-job-api.mjs";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "WARDROBE_");
-  const host = env.WARDROBE_HOST || "127.0.0.1";
+  const host = "127.0.0.1";
+  const dataDir = path.resolve(env.WARDROBE_DATA_DIR || path.join(os.homedir(), "WardrobeData"));
   return {
     esbuild: { jsx: "automatic" },
     optimizeDeps: {
@@ -25,6 +29,6 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       allowedHosts: ["localhost"],
     },
-    plugins: [wardrobeImportApi({ env })],
+    plugins: [wardrobeImportApi({ env }), wardrobeLan(dataDir)],
   };
 });

@@ -1,3 +1,4 @@
+import { isLanUser } from "./lan.mjs";
 import { backupOnChange } from "./backup.mjs";
 import { analyzeCard, generateOutfit } from "./codex-card.mjs";
 import os from "node:os";
@@ -100,11 +101,11 @@ export function wardrobeImportApi(options = {}) {
   const failures = new Map();
 
   function checkLaunch(req) {
-    if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
-        || req.headers["x-wardrobe"] !== "analyze"
-        || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host)
-        || (req.headers.origin && req.headers.origin !== "http://" + req.headers.host)) {
-      throw Object.assign(new Error("Запускайте Codex на этом компьютере через localhost"), { status: 403 });
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+      && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host)
+      && (!req.headers.origin || req.headers.origin === "http://" + req.headers.host);
+    if (req.headers["x-wardrobe"] !== "analyze" || (!local && !isLanUser(req))) {
+      throw Object.assign(new Error("Для запуска Codex войдите в Wardrobe"), { status: 403 });
     }
     if (running.size) throw Object.assign(new Error("Дождитесь завершения текущей генерации"), { status: 409 });
   }
@@ -275,7 +276,7 @@ export function wardrobeImportApi(options = {}) {
         const file = path.join(libraryAssetDir, path.basename(libraryAssetMatch[1]));
         await stat(file);
         res.setHeader("Content-Type", "image/png");
-        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        res.setHeader("Cache-Control", isLanUser(req) ? "private, no-store" : "public, max-age=31536000, immutable");
         return res.end(await readFile(file));
       }
       if (url.pathname === API_ROOT && req.method === "POST") {
