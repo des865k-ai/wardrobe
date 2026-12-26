@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fitPortrait } from "./fit-contour.mjs";
 import { FinalLooks } from "./FinalLooks.jsx";
-import { ArrowCounterClockwise, SlidersHorizontal } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, SlidersHorizontal } from "./icons.jsx";
 import "./mannequin.css";
 
 const groups = [

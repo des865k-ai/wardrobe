@@ -1,3 +1,4 @@
+import { backupOnChange } from "./backup.mjs";
 import { analyzeCard, generateOutfit } from "./codex-card.mjs";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
@@ -71,6 +72,7 @@ async function atomicJson(file, value) {
 }
 
 export function wardrobeImportApi(options = {}) {
+  let scheduleBackup;
   let profilePaths;
   let jobsDir;
   let importedFile;
@@ -115,6 +117,7 @@ export function wardrobeImportApi(options = {}) {
       const image = await sharp(bytes).png().toBuffer();
       await writeFile(path.join(dir, "result.tmp"), image);
       await rename(path.join(dir, "result.tmp"), path.join(dir, "result.png"));
+      scheduleBackup();
     } catch (error) {
       failures.set(id, error.code ? "Не удалось сохранить образ" : error.message);
     } finally {
@@ -130,6 +133,7 @@ export function wardrobeImportApi(options = {}) {
       await writeFile(path.join(dir, "card.tmp"), bytes);
       await atomicJson(path.join(dir, "item.json"), normalizeMetadata(metadata));
       await rename(path.join(dir, "card.tmp"), path.join(dir, "card.png"));
+      scheduleBackup();
     } catch (error) {
       failures.set(id, error.code ? "Ошибка записи карточки" : error.message);
     } finally {
@@ -182,6 +186,7 @@ export function wardrobeImportApi(options = {}) {
     if (!url.pathname.startsWith("/api/import/")) return next();
     try {
       if (url.pathname === "/api/import/wardrobe" && req.method === "GET") {
+        scheduleBackup();
         return json(res, 200, await loadImported());
       }
       if (url.pathname === "/api/import/config" && req.method === "GET") {
@@ -235,12 +240,13 @@ export function wardrobeImportApi(options = {}) {
       }
       const concern = url.pathname.match(/^\/api\/import\/wardrobe\/(import-[a-f0-9-]{36})\/fit-concern$/i);
       if (concern && req.method === "PATCH") {
-        const { fitConcern, unworn } = await body(req, 1024);
+        const { fitConcern, unworn, details } = await body(req, 8192);
         if (unworn !== undefined && typeof unworn !== "boolean") return json(res, 400, { error: "Expected unworn boolean" });
         if (typeof fitConcern !== "boolean") return json(res, 400, { error: "Expected fitConcern boolean" });
         const records = await loadImported();
         const item = records.find(record => record.id === concern[1]);
         if (!item) return json(res, 404, { error: "Imported wardrobe item not found" });
+        if (details) Object.assign(item, normalizeMetadata(details));
         item.fitConcern = fitConcern;
         if (unworn !== undefined) item.unworn = unworn;
         await atomicJson(importedFile, records);
@@ -332,7 +338,10 @@ export function wardrobeImportApi(options = {}) {
   function mount(server) {
     server.middlewares.use((req, res, next) => {
       if (req.method === "GET" || !req.url.startsWith("/api/import/")) return handler(req, res, next);
-      pending = pending.then(() => handler(req, res, next)).catch(next);
+      pending = pending.then(async () => {
+        await handler(req, res, next);
+        if ([200, 201].includes(res.statusCode)) scheduleBackup();
+      }).catch(next);
     });
   }
 
@@ -342,6 +351,7 @@ export function wardrobeImportApi(options = {}) {
     async configResolved(config) {
       const dataDir = path.resolve(config.root, setting("WARDROBE_DATA_DIR", path.join(os.homedir(), "WardrobeData")));
       profilePaths = { dataDir };
+      scheduleBackup = backupOnChange(dataDir);
       jobsDir = path.join(dataDir, "inbox");
       importedFile = path.join(dataDir, "library.json");
       libraryAssetDir = path.join(dataDir, "imported");

@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtemp, mkdir, writeFile, readFile, rm, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { backup } from "../scripts/backup.mjs";
+
+test("Drive backup is opt-in, incremental and keeps originals after local deletion", async t => {
+  const root = await mkdtemp(path.join(tmpdir(), "wardrobe-backup-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const local = path.join(root, "local");
+  const drive = path.join(root, "Мой диск");
+  await mkdir(path.join(local, "imported"), { recursive: true });
+  await writeFile(path.join(local, "library.json"), "[]");
+  await writeFile(path.join(local, "imported", "shirt.png"), "shirt");
+  await writeFile(path.join(local, "imported", "partial.tmp"), "unfinished");
+  await writeFile(path.join(local, ".env"), "private");
+  assert.equal(await backup(local), null);
+  await writeFile(path.join(local, ".backup-path"), drive);
+  await assert.rejects(backup(local), { code: "ENOENT" });
+  await mkdir(drive);
+  assert.deepEqual(await backup(local), { copied: 2, total: 2 });
+  assert.deepEqual((await readdir(drive)).sort(), ["backup-index.json", "imported", "library.json"]);
+  assert.deepEqual(await readdir(path.join(drive, "imported")), ["shirt.png"]);
+  assert.equal((await backup(local)).copied, 0);
+  await writeFile(path.join(local, "library.json"), "[1]");
+  assert.equal((await backup(local)).copied, 1);
+  await writeFile(path.join(local, "library.json"), "broken");
+  await assert.rejects(backup(local));
+  assert.equal(await readFile(path.join(drive, "library.json"), "utf8"), "[1]");
+  await writeFile(path.join(local, "library.json"), "[]");
+  await rm(path.join(local, "imported", "shirt.png"));
+  assert.equal((await backup(local)).total, 1);
+  assert.equal(await readFile(path.join(drive, "imported", "shirt.png"), "utf8"), "shirt");
+});

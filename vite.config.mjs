@@ -1,12 +1,11 @@
 import { defineConfig, loadEnv } from "vite";
-import react from "@vitejs/plugin-react";
 import { wardrobeImportApi } from "./scripts/import-job-api.mjs";
-import { responsiveImageApi } from "./scripts/responsive-image-api.mjs";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "WARDROBE_");
   const host = env.WARDROBE_HOST || "127.0.0.1";
   return {
+    esbuild: { jsx: "automatic" },
     optimizeDeps: {
       include: ["react", "react-dom/client"],
     },
@@ -26,6 +25,6 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       allowedHosts: ["localhost"],
     },
-    plugins: [react(), responsiveImageApi(), wardrobeImportApi({ env })],
+    plugins: [wardrobeImportApi({ env })],
   };
 });

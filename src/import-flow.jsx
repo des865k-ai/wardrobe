@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Trash, X, UploadSimple, Play } from "@phosphor-icons/react";
+import { Plus, Trash, X, UploadSimple, Play } from "./icons.jsx";
 import "./import-flow.css";
 
 async function request(route = "", method = "GET", data) {
@@ -29,7 +29,7 @@ export function WardrobeImportFlow({ onGarmentApproved }) {
 
   useEffect(() => {
     refresh();
-    const timer = setInterval(() => { if ((dialog.current?.open || analyzing) && !document.hidden) refresh(); }, 4000);
+    const timer = analyzing ? setInterval(() => { if (!document.hidden) refresh(); }, 4000) : null;
     window.addEventListener("focus", refresh);
     return () => {
       clearInterval(timer);

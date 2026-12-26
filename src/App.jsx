@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Plus, Trash, X, CoatHanger, MagnifyingGlass } from "@phosphor-icons/react";
+import { Check, Plus, Trash, X, CoatHanger, MagnifyingGlass } from "./icons.jsx";
 import { WardrobeImportFlow } from "./import-flow.jsx";
 import { Mannequin } from "./Mannequin.jsx";
-import { OptimizedImage } from "./OptimizedImage.jsx";
 
 const STORAGE_KEY = "open-wardrobe-edits-v1";
 const DELETED_STORAGE_KEY = "open-wardrobe-deleted-v1";
@@ -168,11 +167,9 @@ function GalleryItem({ item, selected, onOpen }) {
     >
       <span className="tile">
       {item.fitConcern && <span className="fit-flag">Плохая посадка</span>}
-      <OptimizedImage
+      <img decoding="async" loading="lazy"
         src={item.standardFit?.image || item.thumbnail || item.image}
         alt=""
-        sizes="(max-width: 520px) calc(50vw - 16px), (max-width: 860px) calc(33vw - 18px), 180px"
-        breakpoints={[120, 180, 240, 320, 480]}
       />
       </span>
       <span className="caption"><i style={{ background: item.color }} />{item.name || type}</span>
@@ -440,10 +437,10 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
     setSaving(true);
     setSaveError("");
     try {
-      if (draft.unworn !== Boolean(item.unworn) || Boolean(item.fitConcern) !== draft.fitConcern) {
+      if (item.id.startsWith("import-")) {
         const result = await fetch(`/api/import/wardrobe/${item.id}/fit-concern`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fitConcern: draft.fitConcern, unworn: draft.unworn }),
+          body: JSON.stringify({ fitConcern: draft.fitConcern, unworn: draft.unworn, details: draft }),
         });
         if (!result.ok) throw new Error("Failed to save");
       }
@@ -482,13 +479,10 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
       className={`viewer-art${hasModeledImage ? " viewer-art-floating" : ""}${sampling ? " sampling" : ""}`}
       style={hasModeledImage ? { "--piece-rotation": pieceRotation } : undefined}
     >
-      <OptimizedImage
+      <img decoding="async"
         ref={imageRef}
         src={item.standardFit?.image || item.image}
         alt={`Selected ${type.toLowerCase()}`}
-        sizes="(max-width: 520px) 40vw, 300px"
-        breakpoints={[160, 240, 320, 480, 640]}
-        priority
         onLoad={handleImageLoad}
         onClick={handleImageClick}
       />
@@ -506,14 +500,10 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
 
       {hasModeledImage ? (
         <div className="modeled-hero">
-          <OptimizedImage
+          <img decoding="async"
             className="modeled-hero-photo"
             src={item.modeledImage}
             alt={`${draft.name || type} на модели`}
-            sizes="(max-width: 860px) 100vw, 520px"
-            breakpoints={[320, 480, 640, 800, 1040, 1280]}
-            quality={82}
-            priority
           />
           <div className="viewer-heading modeled-heading">
             <div>

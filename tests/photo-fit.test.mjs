@@ -46,6 +46,20 @@ test("Codex inbox requires approval, preserves the original and rejects opaque c
   assert.equal((await approve(await current())).status, 201);
   const [item] = await (await request("wardrobe")).json();
   assert.equal(item.name, "Топ");
+  const drive = await mkdtemp(path.join(os.tmpdir(), "wardrobe-copy-"));
+  t.after(() => rm(drive, { recursive: true, force: true }));
+  await writeFile(path.join(root, ".backup-path"), drive);
+  const updated = await request("wardrobe/" + item.id + "/fit-concern", "PATCH", {
+    details: { name: "Синий топ", part: "upperbody", color: "#012345" }, unworn: true, fitConcern: false,
+  });
+  assert.equal(updated.status, 200);
+  const index = path.join(drive, "backup-index.json");
+  for (let i = 0; i < 80; i++) {
+    if (await readFile(index).catch(() => null)) break;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.equal(JSON.parse(await readFile(path.join(drive, "library.json")))[0].name, "Синий топ");
+  assert.ok(JSON.parse(await readFile(index)).entries["sources/codex/" + id + "/original.png"]);
   assert.ok(item.standardFit.placement);
   assert.deepEqual(await readFile(path.join(root, "sources", "codex", id, "original.png")), original);
   assert.deepEqual(await (await request("jobs")).json(), []);
