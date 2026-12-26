@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Plus, Trash, X } from "@phosphor-icons/react";
+import { Check, Plus, Trash, X, CoatHanger, MagnifyingGlass } from "@phosphor-icons/react";
 import { WardrobeImportFlow } from "./import-flow.jsx";
 import { Mannequin } from "./Mannequin.jsx";
 import { OptimizedImage } from "./OptimizedImage.jsx";
@@ -8,12 +8,12 @@ const STORAGE_KEY = "open-wardrobe-edits-v1";
 const DELETED_STORAGE_KEY = "open-wardrobe-deleted-v1";
 
 const TYPES = [
-  { id: "all", label: "All" },
-  { id: "upperbody", label: "Tops", singular: "Top" },
-  { id: "wholebody_up", label: "Jackets", singular: "Jacket" },
-  { id: "lowerbody", label: "Bottoms", singular: "Bottom" },
-  { id: "accessories_up", label: "Accessories", singular: "Accessory" },
-  { id: "shoes", label: "Shoes", singular: "Shoes" },
+  { id: "all", label: "Все" },
+  { id: "upperbody", label: "Верх", singular: "Верх" },
+  { id: "wholebody_up", label: "Верхняя одежда", singular: "Куртка" },
+  { id: "lowerbody", label: "Низ", singular: "Низ" },
+  { id: "accessories_up", label: "Аксессуары", singular: "Аксессуар" },
+  { id: "shoes", label: "Обувь", singular: "Обувь" },
 ];
 
 const TYPE_MAP = Object.fromEntries(TYPES.map((type) => [type.id, type]));
@@ -155,17 +155,18 @@ function sampleImageColor(image, canvas, event) {
 }
 
 function GalleryItem({ item, selected, onOpen }) {
-  const type = TYPE_MAP[item.part]?.singular || "wardrobe item";
+  const type = TYPE_MAP[item.part]?.singular || "вещь";
 
   return (
     <button
       className={`gallery-item${selected ? " selected" : ""}`}
       type="button"
       onClick={() => onOpen(item.id)}
-      aria-label={`View ${item.name || type}`}
+      aria-label={`Открыть ${item.name || type}`}
       aria-pressed={selected}
       data-testid={`wardrobe-item-${item.id}`}
     >
+      <span className="tile">
       {item.fitConcern && <span className="fit-flag">Плохая посадка</span>}
       <OptimizedImage
         src={item.standardFit?.image || item.photoFit?.image || item.thumbnail || item.image}
@@ -173,6 +174,8 @@ function GalleryItem({ item, selected, onOpen }) {
         sizes="(max-width: 520px) calc(50vw - 16px), (max-width: 860px) calc(33vw - 18px), 180px"
         breakpoints={[120, 180, 240, 320, 480]}
       />
+      </span>
+      <span className="caption"><i style={{ background: item.color }} />{item.name || type}</span>
     </button>
   );
 }
@@ -193,7 +196,7 @@ function TagEditor({ tags, onChange }) {
         {tags.map((tag) => (
           <span className="editable-tag" key={tag}>
             {tag}
-            <button type="button" onClick={() => onChange(tags.filter((existing) => existing !== tag))} aria-label={`Remove ${tag}`}>
+            <button type="button" onClick={() => onChange(tags.filter((existing) => existing !== tag))} aria-label={`Убрать ${tag}`}>
               <X size={12} weight="regular" aria-hidden="true" />
             </button>
           </span>
@@ -209,10 +212,10 @@ function TagEditor({ tags, onChange }) {
               addTag();
             }
           }}
-          placeholder="Add a detail"
-          aria-label="Add detail tag"
+          placeholder="Новый тег"
+          aria-label="Новый тег"
         />
-        <button type="button" onClick={addTag} disabled={!input.trim()} aria-label="Add detail">
+        <button type="button" onClick={addTag} disabled={!input.trim()} aria-label="Добавить тег">
           <Plus size={15} weight="regular" aria-hidden="true" />
         </button>
       </div>
@@ -226,10 +229,10 @@ function ColorControl({ label, field, value, palette, onChange, sampling, setSam
       <div className="color-slot empty-color-slot">
         <div className="color-slot-heading">
           <span>{label}</span>
-          <small>Optional</small>
+          <small>Необязательно</small>
         </div>
-        <p>No distinct secondary color detected.</p>
-        <button className="add-secondary-button" type="button" onClick={onAdd}>Add secondary color</button>
+        <p>Второй цвет не определён.</p>
+        <button className="add-secondary-button" type="button" onClick={onAdd}>Добавить цвет</button>
       </div>
     );
   }
@@ -238,25 +241,25 @@ function ColorControl({ label, field, value, palette, onChange, sampling, setSam
     <div className="color-slot">
       <div className="color-slot-heading">
         <span>{label}</span>
-        {optional && <button type="button" onClick={onClear}>Remove</button>}
+        {optional && <button type="button" onClick={onClear}>Убрать</button>}
       </div>
       <label className="selected-color-control">
         <input
           type="color"
           value={value || "#9a9286"}
           onChange={(event) => onChange(event.target.value)}
-          aria-label={`Choose ${label.toLowerCase()}`}
+          aria-label={`Выбрать ${label.toLowerCase()}`}
         />
         <span className="selected-color-copy">
-          <small>Selected</small>
+          <small>Выбран</small>
           <strong>{value || "Custom"}</strong>
         </span>
       </label>
       <div className="suggestion-heading">
-        <span>Image suggestions</span>
-        <small>Click to apply</small>
+        <span>Палитра фото</span>
+        <small>Выберите оттенок</small>
       </div>
-      <div className="palette" aria-label={`${label} suggestions from image`}>
+      <div className="palette" aria-label={`${label} на фото`}>
         {palette.map((color) => (
           <button
             type="button"
@@ -264,7 +267,7 @@ function ColorControl({ label, field, value, palette, onChange, sampling, setSam
             className={value?.toLowerCase() === color.toLowerCase() ? "active" : ""}
             style={{ backgroundColor: color }}
             onClick={() => onChange(color)}
-            aria-label={`Use ${color} as ${label.toLowerCase()}`}
+            aria-label={`Выбрать ${color} как ${label.toLowerCase()}`}
             title={color}
           />
         ))}
@@ -274,7 +277,7 @@ function ColorControl({ label, field, value, palette, onChange, sampling, setSam
         type="button"
         onClick={() => setSampling((current) => current === field ? null : field)}
       >
-        {sampling === field ? "Cancel picking" : `Pick ${label.toLowerCase()} from image`}
+        {sampling === field ? "Отмена" : `Взять с фото`}
       </button>
     </div>
   );
@@ -294,26 +297,26 @@ function ItemEditor({ draft, setDraft, palette, sampling, setSampling, sampleSta
         Плохая посадка · не предлагать в комплектах
       </label>
       <label className="field">
-        <span>Name</span>
+        <span>Название</span>
         <input
           value={draft.name}
           onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-          placeholder={TYPE_MAP[draft.part]?.singular || "Wardrobe item"}
+          placeholder={TYPE_MAP[draft.part]?.singular || "Вещь"}
         />
       </label>
 
       <label className="field">
-        <span>Category</span>
+        <span>Категория</span>
         <select value={draft.part} onChange={(event) => setDraft((current) => ({ ...current, part: event.target.value }))}>
           {TYPES.slice(1).map((type) => <option value={type.id} key={type.id}>{type.label}</option>)}
         </select>
       </label>
 
       <fieldset className="color-field">
-        <legend>Colors</legend>
+        <legend>Цвета</legend>
         <div className="colors-editor">
           <ColorControl
-            label="Primary color"
+            label="Основной цвет"
             field="primary"
             value={draft.color}
             palette={palette}
@@ -322,7 +325,7 @@ function ItemEditor({ draft, setDraft, palette, sampling, setSampling, sampleSta
             setSampling={setSampling}
           />
           <ColorControl
-            label="Secondary color"
+            label="Дополнительный цвет"
             field="secondary"
             value={draft.secondaryColor}
             palette={palette}
@@ -334,11 +337,11 @@ function ItemEditor({ draft, setDraft, palette, sampling, setSampling, sampleSta
             onAdd={() => setDraft((current) => ({ ...current, secondaryColor: suggestedSecondary }))}
           />
         </div>
-        <p className="color-help" aria-live="polite">{sampling ? `Click anywhere on the garment to sample the ${sampling} color.` : sampleStatus || "Primary colors come from the image. A secondary is suggested only when a distinct color has meaningful coverage."}</p>
+        <p className="color-help" aria-live="polite">{sampling ? `Нажмите на вещь, чтобы выбрать цвет.` : sampleStatus || "Палитра подобрана по фото."}</p>
       </fieldset>
 
       <div className="field details-field">
-        <span>Details</span>
+        <span>Теги</span>
         <TagEditor tags={draft.tags} onChange={(tags) => setDraft((current) => ({ ...current, tags }))} />
       </div>
     </div>
@@ -356,7 +359,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
   const [draft, setDraft] = useState({ unworn: Boolean(item.unworn), fitConcern: Boolean(item.fitConcern), name: item.name || "", part: item.part, color: item.color || "#9a9286", secondaryColor: item.secondaryColor || null, tags: [...(item.tags || [])] });
   const [shaking, setShaking] = useState(false);
   const [closeBlocked, setCloseBlocked] = useState(false);
-  const type = TYPE_MAP[item.part]?.singular || "Wardrobe item";
+  const type = TYPE_MAP[item.part]?.singular || "Вещь";
   const [catalog, setCatalog] = useState(Boolean(item.standardFit));
   const photo = item.photoFit && !catalog;
   const hasModeledImage = Boolean(item.modeledImage && !photo && !item.standardFit);
@@ -448,7 +451,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
       }
       onSave({ ...item, ...draft, name: draft.name.trim(), tags: draft.tags.map((tag) => tag.trim()).filter(Boolean) });
       setSampling(null);
-      setSampleStatus("Changes saved.");
+      setSampleStatus("Изменения сохранены.");
     } catch {
       setSaveError("Изменения не сохранены. Попробуйте ещё раз.");
     } finally {
@@ -466,13 +469,13 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
     if (!sampling || !samplingCanvasRef.current) return;
     const color = sampleImageColor(event.currentTarget, samplingCanvasRef.current, event);
     if (!color) {
-      setSampleStatus("That spot is transparent—try directly on the garment.");
+      setSampleStatus("Здесь прозрачный фон. Нажмите на вещь.");
       return;
     }
     const targetField = sampling === "secondary" ? "secondaryColor" : "color";
     setDraft((current) => ({ ...current, [targetField]: color }));
     setPalette((current) => [color, ...current.filter((existing) => existing.toLowerCase() !== color.toLowerCase())].slice(0, 5));
-    setSampleStatus(`Sampled ${color} as the ${sampling} color.`);
+    setSampleStatus(`Выбран цвет ${color}.`);
     setSampling(null);
   };
 
@@ -491,15 +494,15 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
         onLoad={handleImageLoad}
         onClick={handleImageClick}
       />
-      {sampling && <span className="sample-hint">Click garment to sample</span>}
+      {sampling && <span className="sample-hint">Выберите цвет на вещи</span>}
     </div>
   );
 
   return (
     <div className="viewer-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && requestClose()}>
     <div className="viewer-entry">
-    <aside className={`viewer editing${hasModeledImage ? " has-modeled-image" : ""}${shaking ? " shake" : ""}`} role="dialog" aria-modal="true" aria-label="Selected wardrobe item">
-      <button className="viewer-icon-close" type="button" onClick={requestClose} aria-label="Close viewer" ref={closeButtonRef}>
+    <aside className={`viewer editing${hasModeledImage ? " has-modeled-image" : ""}${shaking ? " shake" : ""}`} role="dialog" aria-modal="true" aria-label="Карточка вещи">
+      <button className="viewer-icon-close" type="button" onClick={requestClose} aria-label="Закрыть" ref={closeButtonRef}>
         <X size={24} weight="light" aria-hidden="true" />
       </button>
 
@@ -508,7 +511,7 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
           <OptimizedImage
             className="modeled-hero-photo"
             src={item.modeledImage}
-            alt={`${draft.name || type} worn by a model`}
+            alt={`${draft.name || type} на модели`}
             sizes="(max-width: 860px) 100vw, 520px"
             breakpoints={[320, 480, 640, 800, 1040, 1280]}
             quality={82}
@@ -532,11 +535,11 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
         </>
       )}
 
-      {item.photoFit && <div className="fit-actions">
-        {(item.standardFit || item.photoFit.image !== item.image) && <button onClick={() => { setSampling(null); setCatalog(!catalog); }}>
-          {catalog ? "Исходное фото" : item.standardFit ? "Для примерки" : "Иллюстрация"}
+      {(item.photoFit || item.standardFit) && <div className="fit-actions">
+        {item.photoFit && (item.standardFit || item.photoFit.image !== item.image) && <button onClick={() => { setSampling(null); setCatalog(!catalog); }}>
+          {catalog ? "Вырезка с фото" : item.standardFit ? "Для примерки" : "Иллюстрация"}
         </button>}
-        <button onClick={() => isDirty ? nudgeUnsaved() : onTry(item.id)}>Примерить</button>
+        {item.part !== "accessories_up" && <button onClick={() => isDirty ? nudgeUnsaved() : onTry(item.id)}>Примерить</button>}
         <a href={photo ? item.photoFit.image : item.standardFit?.image || item.image} target="_blank" rel="noreferrer">Увеличить</a>
         <p>{photo ? "Вырезка с фото. Закрытые участки не дорисованы." : item.standardFit ? "ИИ восстановил скрытые участки и выровнял ракурс. Сверяйте посадку с фото." : "Иллюстрация ИИ. Посадка может отличаться."}</p>
       </div>}
@@ -551,16 +554,16 @@ function ItemViewer({ item, onClose, onSave, onDelete, onTry }) {
         />
 
         {saveError && <p role="alert">{saveError}</p>}
-        {closeBlocked && <p className="unsaved-notice" role="status">Save or cancel changes before closing.</p>}
+        {closeBlocked && <p className="unsaved-notice" role="status">Сохраните или отмените изменения.</p>}
 
         <div className="viewer-actions">
-          <button className="delete-button" type="button" onClick={() => onDelete(item.id)}>
-            <Trash size={15} weight="regular" aria-hidden="true" /> Delete
+          <button className="delete-button" type="button" onClick={() => confirm("Удалить вещь из гардероба?") && onDelete(item.id)}>
+            <Trash size={15} weight="regular" aria-hidden="true" /> Удалить
           </button>
           <span className="action-spacer" />
-          <button className="secondary-button" type="button" onClick={cancelEditing}>Cancel</button>
+          <button className="secondary-button" type="button" onClick={cancelEditing}>Отмена</button>
           <button className="primary-button" type="button" disabled={saving} onClick={saveEditing}>
-            <Check size={15} weight="bold" aria-hidden="true" /> Save
+            <Check size={15} weight="bold" aria-hidden="true" /> Сохранить
           </button>
         </div>
       </div>
@@ -575,7 +578,8 @@ export function App() {
   const [activeType, setActiveType] = useState("all");
   const [fitting, setFitting] = useState(false);
   const [initialId, setInitialId] = useState(null);
-  const canTry = items.some(item => item.photoFit);
+  const [query, setQuery] = useState("");
+  const canTry = items.some(item => (item.photoFit || item.standardFit) && item.part !== "accessories_up");
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -583,7 +587,7 @@ export function App() {
   useEffect(() => {
     fetch("/api/import/wardrobe", { cache: "no-store" })
       .then((response) => {
-        if (!response.ok) throw new Error("Could not load the wardrobe.");
+        if (!response.ok) throw new Error("Не удалось загрузить гардероб.");
         return response.json();
       })
       .then((loadedItems) => {
@@ -600,14 +604,14 @@ export function App() {
 
   const visibleItems = useMemo(() => {
     const filtered = activeType === "all" ? items : items.filter((item) => item.part === activeType);
-    return [...filtered].sort((a, b) => {
+    return filtered.filter(item => [item.name, ...(item.tags || [])].join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => {
       if (activeType === "all") {
         const typeDifference = (TYPE_ORDER[a.part] ?? 99) - (TYPE_ORDER[b.part] ?? 99);
         if (typeDifference) return typeDifference;
       }
       return a.id.localeCompare(b.id);
     });
-  }, [activeType, items]);
+  }, [activeType, items, query]);
 
   const chooseType = (typeId) => {
     setActiveType(typeId);
@@ -623,7 +627,7 @@ export function App() {
     if (id.startsWith("import-")) {
       try {
         const response = await fetch(`/api/import/wardrobe/${id}`, { method: "DELETE" });
-        if (!response.ok && response.status !== 404) throw new Error("Could not delete the imported item.");
+        if (!response.ok && response.status !== 404) throw new Error("Не удалось удалить вещь.");
       } catch (requestError) {
         setError(requestError.message);
         return;
@@ -636,12 +640,10 @@ export function App() {
   };
 
   const addImportedItem = useCallback((newItem) => {
+    setQuery("");
+    setActiveType("all");
+    setFitting(false);
     setItems((current) => current.some((item) => item.id === newItem.id) ? current : [...current, newItem]);
-  }, []);
-
-  const attachImportedModeledImage = useCallback((jobId, modeledImage) => {
-    const id = `import-${jobId}`;
-    setItems((current) => current.map((item) => item.id === id ? { ...item, modeledImage } : item));
   }, []);
 
   return (
@@ -649,13 +651,18 @@ export function App() {
       <main className="gallery-pane">
         <header className="gallery-header">
           <div className="gallery-meta-row">
-            <p className="piece-count">Wardrobe · {items.length}</p>
+            <div className="brand"><CoatHanger size={32}/>Wardrobe</div>
             {canTry && <div className="fit-switch">
               <button aria-pressed={!fitting} onClick={() => setFitting(false)}>Вещи</button>
               <button aria-pressed={fitting} onClick={() => { setInitialId(null); setFitting(true); }}>Примерка</button>
             </div>}
+            <WardrobeImportFlow onGarmentApproved={addImportedItem} />
           </div>
-          {!fitting && <nav className="category-nav" aria-label="Filter wardrobe by item type">
+          {!fitting && <div className="collection">
+            <h1>Гардероб <sup>{items.length}</sup></h1>
+            <label><MagnifyingGlass size={18}/><input type="search" placeholder="Название или тег" aria-label="Поиск" value={query} onChange={e => setQuery(e.target.value)} /></label>
+          </div>}
+          {!fitting && <nav className="category-nav" aria-label="Категории">
             {TYPES.map((type) => (
               <button
                 key={type.id}
@@ -671,12 +678,13 @@ export function App() {
         </header>
 
         {error && <p className="status error">{error}</p>}
-        {!error && loading && <p className="status">Loading wardrobe</p>}
-        {!error && !loading && !items.length && <p className="status empty">Drop, paste, or add a photo to import your first piece.</p>}
+        {!error && loading && <p className="status">Загрузка…</p>}
+        {!error && !loading && !fitting && !items.length && <p className="status empty">Нажмите «Добавить» или перетащите сюда первое фото.</p>}
 
+        {!fitting && !!items.length && !visibleItems.length && <p className="status">Нет вещей по этому фильтру</p>}
         {fitting && canTry && <Mannequin items={items} initialId={initialId} />}
         {!fitting && !!items.length && (
-          <section className="gallery-grid" aria-label={`${TYPE_MAP[activeType]?.label || "All"} wardrobe items`}>
+          <section className="gallery-grid" aria-label={`${TYPE_MAP[activeType]?.label || "Все"} · вещи`}>
             {visibleItems.map((item) => (
               <GalleryItem
                 key={item.id}
@@ -690,7 +698,6 @@ export function App() {
       </main>
 
       {selectedItem && <ItemViewer onTry={id => { setSelectedId(null); setInitialId(id); setFitting(true); }} item={selectedItem} onClose={() => setSelectedId(null)} onSave={saveItem} onDelete={deleteItem} />}
-      <WardrobeImportFlow onGarmentApproved={addImportedItem} onModeledApproved={attachImportedModeledImage} />
     </div>
   );
 }

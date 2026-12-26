@@ -1,12 +1,12 @@
 {
-  "name": "Open Wardrobe",
+  "name": "Wardrobe",
   "short_name": "Wardrobe",
-  "description": "A local-first AI wardrobe gallery.",
+  "description": "Личный гардероб и примерка.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f0e8",
-  "theme_color": "#f4f0e8",
+  "background_color": "#fcfcfa",
+  "theme_color": "#fcfcfa",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

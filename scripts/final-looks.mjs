@@ -22,7 +22,7 @@ export function selectLayers(ids, catalog) {
   const layers = ids.map(id => catalog.find(item => item.id === id));
   const [top, bottom, shoes] = layers;
   if (!["upperbody", "wholebody_up"].includes(top?.part) || bottom?.part !== "lowerbody"
-      || (ids.length === 3 && shoes?.part !== "shoes") || layers.some(item => !item.photoFit?.image)) {
+      || (ids.length === 3 && shoes?.part !== "shoes") || layers.some(item => !(item.standardFit || item.photoFit)?.image)) {
     fail("Проверьте состав комплекта.");
   }
   return layers;
@@ -40,7 +40,7 @@ export async function saveLook(dataDir, layers, png, mode) {
     garmentIds: layers.map(item => item.id),
     names: layers.map(item => item.name),
     fitInstructions: layers.map(item => ({ id: item.id, unworn: !!item.unworn, direction: fitDirection(item) })),
-    sources: layers.map(item => path.basename(item.photoFit.image)),
+    sources: layers.map(item => path.basename((item.standardFit || item.photoFit).image)),
   };
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "mannequin.png"), image);
@@ -79,7 +79,7 @@ export async function finalInputs(profile, dataDir, layers, image) {
     "Use the following original garment photos as the authority for material, color, details and fit where worn. Missing pixels are occlusions. Complete just the missing areas.",
   ];
   for (const layer of layers) {
-    const name = path.basename(layer.photoFit.image);
+    const name = path.basename((layer.standardFit || layer.photoFit).image);
     if (!/^[a-z0-9-]+\.png$/i.test(name)) fail("Не найдена вырезка вещи.");
     images.push({ data: await readFile(path.join(dataDir, "imported", name)), name });
     prompt.push(`Image ${images.length}: ${layer.name}. ${fitDirection(layer)} ${(layer.tags || []).join(", ")}. ${layer.fitConcern ? "Wearer confirms poor fit." : ""}`);

@@ -96,8 +96,8 @@ export function Mannequin({ items, initialId }) {
     fetch("/api/import/config").then(r => r.json()).then(config => setPortrait(config.fittingFrontHash || config.fittingFront)).catch(() => {});
   }, []);
   const [originals, setOriginals] = useState(false);
-  const eligible = items.filter(item => item.photoFit).map(item => {
-    const standard = !originals && Boolean(item.standardFit);
+  const eligible = items.filter(item => item.photoFit || item.standardFit).map(item => {
+    const standard = (!originals || !item.photoFit) && Boolean(item.standardFit);
     const fitted = standard && portrait && item.standardFit.portrait?.front === portrait ? item.standardFit.portrait : null;
     return { ...item, fitted, portrait: portrait && !originals, standard, layer: fitted || (standard ? item.standardFit : item.photoFit) };
   });
@@ -124,7 +124,7 @@ export function Mannequin({ items, initialId }) {
     }
     if (selected[i].standard) return fit.placement;
     // A shoe pair from a different pose has no common frame with the pants.
-    if (i === 2 && fit.source !== selected[1]?.photoFit.source) return groups[i].placement;
+    if (i === 2 && fit.source !== selected[1]?.photoFit?.source) return groups[i].placement;
     return fit.placement || groups[i].placement;
   };
   const position = i => positions[positionKey(selected[i])] || placement(selected[i], defaultPosition(i));
@@ -167,7 +167,7 @@ export function Mannequin({ items, initialId }) {
                 </svg>
               ));
             }
-            if (i === 2 && cuffs && openings && source !== selected[1].layer.source) {
+            if (i === 2 && cuffs && openings && (!source || source !== selected[1].layer.source)) {
               return openings.centers.map((anchor, side) => {
                 const target = position(1)[0] + (cuffs.centers[side] - .5) * widthOf(1);
                 const split = openings.gap * width;
@@ -188,10 +188,10 @@ export function Mannequin({ items, initialId }) {
         <h2>Собрать комплект</h2>
         {(portrait || eligible.some(item => item.standardFit)) && <div className="fit-switch fit-mode">
           <button aria-pressed={!originals} onClick={() => setOriginals(false)}>{portrait ? "На модели" : "Единый ракурс"}</button>
-          <button aria-pressed={originals} onClick={() => setOriginals(true)}>Фото</button>
+          <button aria-pressed={originals} onClick={() => setOriginals(true)}>Без модели</button>
         </div>}
         <p>{selected.some(item => item?.standard)
-          ? "ИИ выровнял ракурс и восстановил скрытые участки. Проверьте посадку в режиме «Фото»."
+          ? "ИИ выровнял ракурс и восстановил скрытые участки. Сверяйте посадку с исходным фото."
           : "Вырезки из оригиналов. Масштаб и стыки приблизительные."}</p>
         <FinalLooks selected={selected} svg={svg} onRestore={ids => {
           setChoices(Object.fromEntries(groups.map(group => [group.key, eligible.find(item => slot(item) === group.key && ids.includes(item.id))?.id])));

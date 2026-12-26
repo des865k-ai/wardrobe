@@ -3,7 +3,14 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadEnv } from "vite";
 import sharp from "sharp";
-import { digest } from "./photo-fit.mjs";
+import os from "node:os";
+import { createHash } from "node:crypto";
+
+export const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+export const targets = {
+  upperbody: [200, 116, 334], wholebody_up: [200, 116, 344],
+  lowerbody: [200, 354, 454], shoes: [200, 785, 88], accessories_up: [200, 160, 110],
+};
 
 // The visible part of a transparent layer must sit on the same 400 x 900
 // mannequin irrespective of the padding supplied by the image model.
@@ -73,15 +80,14 @@ export async function installCards(dataDir, manifest) {
 
   for (const [id, entry] of Object.entries(manifest)) {
     const item = items.find(record => record.id === id);
-    if (!/^import-[a-f0-9-]{36}$/i.test(id) || !item?.photoFit) throw new Error("Missing original photo layer: " + id);
+    if (!/^import-[a-f0-9-]{36}$/i.test(id) || !item) throw new Error("Missing original photo layer: " + id);
     const bytes = await readFile(entry.file);
     const name = id + "-standard-" + digest(bytes).slice(0, 16) + ".png";
-    const defaults = { upperbody: [200, 116, 334], wholebody_up: [200, 116, 344], lowerbody: [200, 354, 454], shoes: [200, 785, 88] };
-    const geometry = await standardGeometry(bytes, entry.target || defaults[item.part], item.part);
+    const geometry = await standardGeometry(bytes, entry.target || targets[item.part], item.part);
     item.standardFit = {
       ...geometry,
       image: "/api/import/library/" + name,
-      source: item.photoFit.image,
+      source: item.photoFit?.image,
     };
     if (item.part === "lowerbody" && geometry.bounds.height > geometry.bounds.width * 1.6 && approved && calibration.front === approved) {
       const settings = calibration.items?.[id] || {};
@@ -111,5 +117,5 @@ export async function installCards(dataDir, manifest) {
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const env = loadEnv("production", process.cwd(), "WARDROBE_");
   const manifest = JSON.parse(await readFile(process.argv[2], "utf8"));
-  await installCards(path.resolve(env.WARDROBE_DATA_DIR || "data"), manifest);
+  await installCards(path.resolve(env.WARDROBE_DATA_DIR || path.join(os.homedir(), "WardrobeData")), manifest);
 }

@@ -37,7 +37,6 @@ export function FinalLooks({ selected, svg, onRestore }) {
   const [looks, setLooks] = useState([]);
   const [currentId, setCurrentId] = useState(null);
   const [compare, setCompare] = useState(false);
-  const [studio, setStudio] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const active = looks.find(look => look.id === currentId);
@@ -51,7 +50,6 @@ export function FinalLooks({ selected, svg, onRestore }) {
 
   useEffect(() => {
     refresh().catch(e => setError(e.message));
-    fetch("/api/import/config").then(r => r.json()).then(config => setStudio(config.studioReady)).catch(() => {});
   }, [refresh]);
 
   const save = async mode => {
@@ -83,11 +81,9 @@ export function FinalLooks({ selected, svg, onRestore }) {
         <button className="final-primary" disabled={!complete || busy} onClick={() => save("codex")}>
           {busy ? "Подготовка…" : "Сохранить для Codex"}
         </button>
-        {studio && <button disabled={!complete || busy} onClick={() => save("studio")}>Создать через API</button>}
         {!!looks.length && <button onClick={() => { setCurrentId(looks[0].id); setCompare(false); }}>Финалы · {looks.length}</button>}
       </div>
-      <p>{!complete ? "Выберите верх и низ для финального образа." : "Сохраните комплект и попросите Codex сделать финал в чате."}
-        {studio && " Прямая генерация через API отправит фото профиля, примерку и вырезки в OpenAI."}</p>
+      <p>{!complete ? "Выберите верх и низ для финального образа." : "Сохраните комплект и попросите Codex сделать финал в чате."}</p>
       {error && <p role="alert">{error}</p>}
       {active && (
         <dialog className="look-dialog" ref={node => { if (node && !node.open) node.showModal(); }}

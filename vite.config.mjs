@@ -4,7 +4,7 @@ import { wardrobeImportApi } from "./scripts/import-job-api.mjs";
 import { responsiveImageApi } from "./scripts/responsive-image-api.mjs";
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
+  const env = loadEnv(mode, process.cwd(), "WARDROBE_");
   const host = env.WARDROBE_HOST || "127.0.0.1";
   return {
     optimizeDeps: {
